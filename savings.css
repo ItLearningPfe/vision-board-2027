@@ -1,0 +1,149 @@
+
+#tirelire {
+  scroll-margin-top: 85px;
+}
+
+.savings-hero {
+  background: linear-gradient(135deg, #f4d6df, #fff8f5);
+  border: 1px solid #e9afc2;
+  border-radius: 20px;
+  padding: 24px;
+  text-align: center;
+}
+
+.savings-amount {
+  font-family: Georgia, serif;
+  font-size: clamp(1.7rem, 5vw, 2.8rem);
+  color: #63394b;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.savings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.savings-stat {
+  background: #fff8f5;
+  border: 1px solid #f4d6df;
+  border-radius: 15px;
+  padding: 15px;
+}
+
+.savings-stat small {
+  color: #967889;
+  display: block;
+}
+
+.savings-stat strong {
+  display: block;
+  font-size: 1.3rem;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+
+.savings-milestones {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 20px 0;
+}
+
+.savings-milestone {
+  background: #fff8f5;
+  border: 1px solid #f4d6df;
+  border-radius: 12px;
+  padding: 12px 4px;
+  text-align: center;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.savings-milestone.reached {
+  background: #f3ead5;
+  border-color: #c5a059;
+}
+
+.savings-milestone span {
+  display: block;
+  font-size: 1.4rem;
+}
+
+.savings-buttons {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 15px 0;
+}
+
+.savings-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 0;
+  border-bottom: 1px solid #f4d6df;
+}
+
+.savings-entry small {
+  display: block;
+  color: #967889;
+}
+
+.savings-positive {
+  color: #48785c;
+}
+
+.savings-negative {
+  color: #a34a62;
+}
+
+.savings-plan {
+  background: white;
+  border: 1px solid #f4d6df;
+  border-radius: 16px;
+  padding: 18px;
+}
+
+.savings-plan h3 {
+  margin: 0 0 12px;
+}
+
+.savings-plan p {
+  margin: 6px 0;
+}
+
+.savings-plan-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.savings-subsection {
+  margin-top: 32px;
+}
+
+#savingsApp input,
+#savingsApp select {
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .savings-hero {
+    padding: 15px;
+  }
+
+  .savings-milestones {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .savings-plan-grid {
+    grid-template-columns: 1fr;
+  }
+}
