@@ -1,0 +1,166 @@
+
+:root {
+  --rose: #f4d6df;
+  --blush: #e9afc2;
+  --or: #c5a059;
+  --creme: #fff8f5;
+  --bordeaux: #63394b;
+  --blanc: #ffffff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--creme);
+  color: var(--bordeaux);
+  font-family: Arial, sans-serif;
+  line-height: 1.6;
+}
+
+.hero {
+  text-align: center;
+  padding: 45px 20px;
+  background: linear-gradient(
+    135deg, var(--rose), var(--creme)
+  );
+  border-bottom: 2px solid var(--or);
+}
+
+h1, h2, h3 {
+  font-family: Georgia, serif;
+}
+
+h1 {
+  font-size: clamp(2.4rem, 7vw, 4.5rem);
+  margin: 10px 0;
+}
+
+.eyebrow {
+  font-size: 0.75rem;
+  letter-spacing: 3px;
+  color: var(--bordeaux);
+}
+
+.navigation {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px;
+  background: var(--blanc);
+  border-bottom: 1px solid var(--rose);
+}
+
+.navigation a {
+  text-decoration: none;
+  color: var(--bordeaux);
+  padding: 8px 14px;
+  border-radius: 20px;
+}
+
+.navigation a:hover {
+  background: var(--rose);
+}
+
+main {
+  max-width: 1200px;
+  margin: auto;
+  padding: 20px;
+}
+
+.panel {
+  background: var(--blanc);
+  border: 1px solid var(--rose);
+  border-radius: 22px;
+  padding: 24px;
+  margin-bottom: 25px;
+  box-shadow: 0 5px 20px #63394b0d;
+}
+
+.grille {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(240px, 1fr));
+  gap: 20px;
+}
+
+.carte {
+  background: var(--blanc);
+  border: 1px solid var(--rose);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 5px 18px #63394b12;
+  transition: transform 0.2s;
+}
+
+.carte:hover {
+  transform: translateY(-4px);
+}
+
+.carte img {
+  width: 100%;
+  height: 170px;
+  object-fit: cover;
+  display: block;
+}
+
+.contenu {
+  padding: 18px;
+}
+
+.contenu h3 {
+  margin: 0 0 8px;
+}
+
+.progression {
+  height: 10px;
+  background: var(--rose);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+#barre, .epargne {
+  width: 0%;
+  height: 100%;
+  background: var(--or);
+  border-radius: 20px;
+}
+
+#pourcentage, .montant {
+  font-size: 1.7rem;
+  font-weight: bold;
+  color: var(--bordeaux);
+}
+
+footer {
+  text-align: center;
+  padding: 25px;
+  color: var(--bordeaux);
+  border-top: 1px solid var(--or);
+}
+
+@media (max-width: 600px) {
+  main {
+    padding: 12px;
+  }
+
+  .grille {
+    grid-template-columns: 1fr;
+  }
+
+  .panel {
+    padding: 18px;
+  }
+
+  .navigation {
+    gap: 4px;
+    font-size: 0.9rem;
+  }
+}
