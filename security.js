@@ -1,6 +1,8 @@
 
 (() => {
-  const VAULT = "visionBoard2027Encrypted";
+  "use strict";
+
+  const OLD_VAULT = "visionBoard2027Encrypted";
 
   const KEYS = [
     "visionBoard2027Goals",
@@ -8,93 +10,244 @@
     "visionBoard2027Savings"
   ];
 
-  const ITERATIONS = 600000;
-  const encoder = new TextEncoder();
-  const decoder = new TextDecoder();
+  const RECOVERY = "visionBoard2027Recovery:";
+  const DRAFT = "visionBoard2027CloudDraft:";
+
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
 
   const content = document.getElementById("visionContent");
+
   if (!content) return;
 
-  let encryptionKey = null;
+  content.hidden = true;
+
+  let cloud = window.visionCloud;
+
+  let user = null;
+  let row = null;
+  let source = null;
+  let key = null;
   let salt = null;
+
   let data = {};
-  let knownRaw = null;
   let queue = Promise.resolve();
   let revision = 0;
-  let savedRevision = 0;
+  let saved = 0;
+
+  let draftKey = null;
+  let ready = false;
+  let importBusy = false;
+  let scriptsStarted = false;
+
+  // PAGE DE CONNEXION
 
   const login = document.createElement("section");
+
   login.id = "vaultLogin";
   login.className = "vault-login";
 
   login.innerHTML = `
     <div class="panel">
+
       <div class="vault-icon">🔐</div>
 
       <h1>Vision Board 2027</h1>
-      <p class="muted">Mon espace personnel</p>
 
-      <form id="vaultForm" class="vault-form">
+      <p class="muted">
+        Mon espace personnel · Synchronisation sécurisée
+      </p>
+
+      <form id="cloudForm" class="vault-form">
+
+        <label for="cloudEmail">
+          Adresse e-mail
+        </label>
+
+        <input id="cloudEmail"
+               type="email"
+               autocomplete="username"
+               required>
+
+        <label for="cloudPassword">
+          Mot de passe Supabase
+        </label>
+
+        <input id="cloudPassword"
+               type="password"
+               autocomplete="current-password"
+               required>
+
+        <button id="cloudSubmit" class="primary-button">
+          Me connecter
+        </button>
+
+      </form>
+
+      <form id="vaultForm"
+            class="vault-form"
+            style="display:none">
 
         <p id="vaultInstructions"></p>
 
-        <label for="vaultPassword">Mot de passe</label>
-        <input id="vaultPassword" type="password"
-               required maxlength="200">
+        <label for="vaultPassword">
+          Mot de passe du coffre chiffré
+        </label>
+
+        <input id="vaultPassword"
+               type="password"
+               maxlength="200"
+               required>
 
         <div id="vaultConfirmGroup" hidden>
-          <label for="vaultConfirm">Confirmer le mot de passe</label>
-          <input id="vaultConfirm" type="password"
-                 maxlength="200" autocomplete="new-password">
+
+          <label for="vaultConfirm">
+            Confirmer le mot de passe du coffre
+          </label>
+
+          <input id="vaultConfirm"
+                 type="password"
+                 maxlength="200"
+                 autocomplete="new-password">
+
         </div>
 
-        <button id="vaultSubmit" type="submit"
+        <button id="vaultSubmit"
+                type="submit"
                 class="primary-button">
-          Accéder à mon espace
+          Ouvrir mon espace
         </button>
 
-        <p id="vaultError" role="alert"></p>
+        <button id="cloudBack"
+                type="button"
+                class="secondary-button">
+          Changer de compte
+        </button>
+
       </form>
+
+      <p id="vaultError" role="alert"></p>
+
+      <div id="loginBackups"
+           class="savings-buttons"
+           style="display:none">
+      </div>
 
       <p class="muted">
         Rêver · Planifier · Réaliser
       </p>
+
     </div>
   `;
 
   document.body.prepend(login);
 
+  // BARRE DE NAVIGATION SECURISEE
+
   const toolbar = document.createElement("div");
+
   toolbar.className = "vault-toolbar";
 
   toolbar.innerHTML = `
-    <span id="vaultSaveStatus" role="status">🔒 Coffre chiffré</span>
-    <button id="vaultRetry" hidden>Réessayer la sauvegarde</button>
-    <button id="vaultLock">🔒 Verrouiller</button>
+    <span id="vaultSaveStatus" role="status">
+      🔒 Coffre chiffré
+    </span>
+
+    <button id="vaultRetry" hidden>
+      Réessayer la sauvegarde
+    </button>
+
+    <button id="vaultLock">
+      🔒 Verrouiller
+    </button>
   `;
 
   content.prepend(toolbar);
 
   const $ = id => document.getElementById(id);
 
-  function toBase64(bytes) {
+  const msg = text => {
+    $("vaultError").textContent = text;
+  };
+
+  // FONCTIONS DE CHIFFREMENT
+
+  function to64(bytes) {
     let binary = "";
 
-    for (let i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i]);
+    for (const byte of bytes) {
+      binary += String.fromCharCode(byte);
     }
 
     return btoa(binary);
   }
 
-  function fromBase64(value) {
-    return Uint8Array.from(atob(value), c => c.charCodeAt(0));
+  function from64(value) {
+    if (typeof value !== "string") {
+      throw new Error("Coffre invalide.");
+    }
+
+    return Uint8Array.from(
+      atob(value),
+      c => c.charCodeAt(0)
+    );
+  }
+
+  function verifyEnvelope(vault) {
+    if (
+      !vault ||
+      vault.version !== 1 ||
+      from64(vault.salt).length !== 16 ||
+      from64(vault.iv).length !== 12 ||
+      from64(vault.content).length < 16
+    ) {
+      throw new Error("Format de coffre incompatible.");
+    }
+  }
+
+  function validateData(value) {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value)
+    ) {
+      throw new Error("Sauvegarde invalide.");
+    }
+
+    for (const [name, raw] of Object.entries(value)) {
+
+      if (!KEYS.includes(name) || typeof raw !== "string") {
+        throw new Error("Données incompatibles.");
+      }
+
+      const parsed = JSON.parse(raw);
+
+      if (name === KEYS[2]) {
+
+        if (
+          !parsed ||
+          !Number.isSafeInteger(parsed.target) ||
+          parsed.target <= 0 ||
+          !Array.isArray(parsed.transactions) ||
+          !Array.isArray(parsed.plans)
+        ) {
+          throw new Error("Données de tirelire invalides.");
+        }
+
+      } else if (!Array.isArray(parsed)) {
+        throw new Error("Objectifs ou habitudes invalides.");
+      }
+
+    }
+
+    return value;
   }
 
   async function makeKey(password, currentSalt) {
+
     const material = await crypto.subtle.importKey(
       "raw",
-      encoder.encode(password),
+      enc.encode(password),
       "PBKDF2",
       false,
       ["deriveKey"]
@@ -104,316 +257,924 @@
       {
         name: "PBKDF2",
         salt: currentSalt,
-        iterations: ITERATIONS,
+        iterations: 600000,
         hash: "SHA-256"
       },
       material,
-      { name: "AES-GCM", length: 256 },
+      {
+        name: "AES-GCM",
+        length: 256
+      },
       false,
       ["encrypt", "decrypt"]
     );
   }
 
-  async function encrypt(snapshot) {
-    const iv = crypto.getRandomValues(new Uint8Array(12));
+  async function decrypt(vault, password) {
 
-    const encrypted = await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv },
-      encryptionKey,
-      encoder.encode(snapshot)
+    verifyEnvelope(vault);
+
+    const currentSalt = from64(vault.salt);
+
+    const currentKey = await makeKey(
+      password,
+      currentSalt
     );
 
-    return JSON.stringify({
-      version: 1,
-      salt: toBase64(salt),
-      iv: toBase64(iv),
-      content: toBase64(new Uint8Array(encrypted))
-    });
-  }
-
-  async function decrypt(vault) {
-    const decrypted = await crypto.subtle.decrypt(
+    const bytes = await crypto.subtle.decrypt(
       {
         name: "AES-GCM",
-        iv: fromBase64(vault.iv)
+        iv: from64(vault.iv)
       },
-      encryptionKey,
-      fromBase64(vault.content)
+      currentKey,
+      from64(vault.content)
     );
 
-    return decoder.decode(decrypted);
+    return {
+      data: validateData(JSON.parse(dec.decode(bytes))),
+      key: currentKey,
+      salt: currentSalt
+    };
   }
 
-  async function writeVault(snapshot) {
-    const raw = await encrypt(snapshot);
+  async function encrypt(snapshot) {
 
-    if (localStorage.getItem(VAULT) !== knownRaw) {
+    const iv = crypto.getRandomValues(
+      new Uint8Array(12)
+    );
+
+    const bytes = await crypto.subtle.encrypt(
+      {
+        name: "AES-GCM",
+        iv
+      },
+      key,
+      enc.encode(snapshot)
+    );
+
+    return {
+      version: 1,
+      salt: to64(salt),
+      iv: to64(iv),
+      content: to64(new Uint8Array(bytes))
+    };
+  }
+
+  function sameVault(a, b) {
+    return (
+      !!a &&
+      !!b &&
+      a.version === b.version &&
+      a.salt === b.salt &&
+      a.iv === b.iv &&
+      a.content === b.content
+    );
+  }
+
+  // RECUPERATION DES ANCIENNES DONNEES
+
+  function readOldData() {
+
+    const old = {};
+
+    for (const name of KEYS) {
+
+      const raw = localStorage.getItem(name);
+
+      if (raw !== null) {
+        old[name] = raw;
+      }
+    }
+
+    return old;
+  }
+
+  function archive(vault) {
+
+    verifyEnvelope(vault);
+
+    const name = RECOVERY + crypto.randomUUID();
+
+    const raw = JSON.stringify(vault);
+
+    localStorage.setItem(name, raw);
+
+    if (localStorage.getItem(name) !== raw) {
       throw new Error(
-        "Le coffre a changé dans un autre onglet. " +
-        "Ferme les autres onglets avant de continuer."
+        "Copie de récupération non enregistrée."
       );
     }
 
-    localStorage.setItem(VAULT, raw);
-    knownRaw = raw;
+    return name;
+  }
+
+  function updateRecoveryButtons() {
+
+    for (const container of [
+      toolbar,
+      $("loginBackups")
+    ]) {
+
+      container.querySelectorAll("[data-recovery]")
+        .forEach(b => b.remove());
+
+      const names = Object.keys(localStorage).filter(
+        n =>
+          n === OLD_VAULT ||
+          n.startsWith(RECOVERY) ||
+          (
+            user &&
+            n.startsWith(DRAFT + user.id + ":")
+          )
+      );
+
+      names.forEach((name, i) => {
+
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.className = "secondary-button";
+        button.dataset.recovery = "1";
+
+        button.textContent =
+          name === OLD_VAULT
+            ? "📥 Ancien coffre"
+            : "📥 Récupération " + (i + 1);
+
+        button.onclick = () => {
+
+          const raw = localStorage.getItem(name);
+
+          if (raw) {
+            download(
+              raw,
+              "VisionBoard2027-recuperation-" + (i + 1)
+            );
+          } else {
+            alert("Cette copie n'est plus disponible.");
+          }
+
+        };
+
+        container.appendChild(button);
+
+      });
+
+    }
+
+  }
+
+  function download(raw, filename = "VisionBoard2027") {
+
+    const url = URL.createObjectURL(
+      new Blob([raw], {
+        type: "application/json"
+      })
+    );
+
+    const a = document.createElement("a");
+
+    a.href = url;
+
+    a.download =
+      filename +
+      "-" +
+      new Date().toISOString().slice(0, 10) +
+      ".json";
+
+    document.body.appendChild(a);
+
+    a.click();
+
+    a.remove();
+
+    setTimeout(
+      () => URL.revokeObjectURL(url),
+      1000
+    );
+
+  }
+
+  // SYNCHRONISATION SUPABASE
+
+  async function put(vault, expected) {
+
+    try {
+
+      return await cloud.writeVault(vault, expected);
+
+    } catch (error) {
+
+      try {
+
+        const latest = await cloud.readVault();
+
+        if (
+          latest &&
+          sameVault(latest.vault, vault)
+        ) {
+          return latest;
+        }
+
+      } catch (_) {}
+
+      throw error;
+    }
   }
 
   function scheduleSave() {
-    const snapshot = JSON.stringify(data);
-    const currentRevision = ++revision;
 
-    $("vaultSaveStatus").textContent = "Sauvegarde en cours…";
+    if (!key || !user) return;
+
+    const snapshot = JSON.stringify(data);
+
+    const next = ++revision;
+
+    $("vaultSaveStatus").textContent =
+      "☁️ Synchronisation en cours…";
+
     $("vaultRetry").hidden = true;
 
     queue = queue.catch(() => {}).then(async () => {
-      await writeVault(snapshot);
-      savedRevision = currentRevision;
 
-      if (savedRevision === revision) {
+      const vault = await encrypt(snapshot);
+
+      // Copie chiffrée locale avant envoi en ligne.
+
+      localStorage.setItem(
+        draftKey,
+        JSON.stringify(vault)
+      );
+
+      row = await put(
+        vault,
+        row ? row.revision : null
+      );
+
+      saved = next;
+
+      try {
+        localStorage.removeItem(draftKey);
+      } catch (_) {}
+
+      if (saved === revision) {
+
         $("vaultSaveStatus").textContent =
-          "🔒 Sauvegarde chiffrée enregistrée";
+          "☁️ Synchronisé avec Supabase";
+
+        $("vaultRetry").hidden = true;
+
       }
+
     });
 
     queue.catch(error => {
+
+      if (next !== revision) return;
+
       $("vaultSaveStatus").textContent =
-        "⚠️ Sauvegarde non terminée : " + error.message;
+        "⚠️ Non synchronisé : " + error.message;
 
       $("vaultRetry").hidden = false;
+
+      updateRecoveryButtons();
+
     });
+
   }
 
   window.visionStorage = {
+
     getItem(name) {
-      if (!encryptionKey) {
-        throw new Error("Coffre verrouillé");
+
+      if (!key) {
+        throw new Error("Coffre verrouillé.");
       }
 
-      return Object.prototype.hasOwnProperty.call(data, name)
+      return Object.prototype.hasOwnProperty.call(
+        data,
+        name
+      )
         ? data[name]
         : null;
+
     },
 
     setItem(name, value) {
-      if (!encryptionKey || !KEYS.includes(name)) {
-        throw new Error("Écriture non autorisée");
+
+      if (!key || !KEYS.includes(name)) {
+        throw new Error("Écriture non autorisée.");
       }
 
-      const text = String(value);
+      const raw = String(value);
 
-      if (data[name] === text) return;
+      if (data[name] === raw) return;
 
-      data[name] = text;
+      data[name] = raw;
+
       scheduleSave();
+
     }
+
   };
 
-  function readOldData() {
-    const oldData = {};
+  // CHARGEMENT DE L'APPLICATION
 
-    KEYS.forEach(name => {
-      const value = localStorage.getItem(name);
+  function loadScript(src) {
 
-      if (value !== null) {
-        oldData[name] = value;
-      }
-    });
-
-    return oldData;
-  }
-
-  function migrateCleanup() {
-    const oldData = readOldData();
-
-    for (const name of Object.keys(oldData)) {
-      if (data[name] !== oldData[name]) {
-        throw new Error(
-          "Une ancienne sauvegarde différente existe encore. " +
-          "Ne supprime aucune donnée et demande de l'aide."
-        );
-      }
-    }
-
-    for (const name of Object.keys(oldData)) {
-      localStorage.removeItem(name);
-    }
-  }
-
-  async function unlock(password) {
-    const existing = localStorage.getItem(VAULT);
-    knownRaw = existing;
-
-    if (existing) {
-      const vault = JSON.parse(existing);
-
-      if (vault.version !== 1) {
-        throw new Error("Version de coffre incompatible.");
-      }
-
-      salt = fromBase64(vault.salt);
-      encryptionKey = await makeKey(password, salt);
-
-      const plain = await decrypt(vault);
-      data = JSON.parse(plain);
-
-      if (!data || typeof data !== "object" || Array.isArray(data)) {
-        throw new Error("Sauvegarde invalide.");
-      }
-
-    } else {
-      salt = crypto.getRandomValues(new Uint8Array(16));
-      encryptionKey = await makeKey(password, salt);
-
-      data = readOldData();
-
-      const snapshot = JSON.stringify(data);
-
-      await writeVault(snapshot);
-
-      // Vérification avant suppression des anciennes données.
-      const saved = JSON.parse(localStorage.getItem(VAULT));
-      const verified = await decrypt(saved);
-
-      if (verified !== snapshot) {
-        throw new Error("Vérification de la migration impossible.");
-      }
-    }
-
-    migrateCleanup();
-  }
-
-  function loadScript(source) {
     return new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = source;
-      script.onload = resolve;
-      script.onerror = () => reject(
-        new Error("Impossible de charger " + source)
+
+      const s = document.createElement("script");
+
+      s.src = src;
+
+      s.onload = resolve;
+
+      s.onerror = () => reject(
+        new Error("Impossible de charger " + src)
       );
 
-      document.body.appendChild(script);
+      document.body.appendChild(s);
+
     });
+
   }
 
   async function startApplication() {
-    await loadScript("app.js?v=secure1");
-    await loadScript("habits.js?v=secure1");
-    await loadScript("savings.js?v=secure1");
 
-    await queue;
+    scriptsStarted = true;
+
+    await loadScript("app.js?v=secure-cloud1");
+
+    await loadScript("habits.js?v=secure-cloud1");
+
+    await loadScript("savings.js?v=secure-cloud1");
+
+    ready = true;
 
     login.hidden = true;
+
     content.hidden = false;
+
+    updateRecoveryButtons();
+
   }
 
-  let firstUse;
+  function showVaultForm() {
 
-  try {
-    firstUse = !localStorage.getItem(VAULT);
-  } catch {
-    $("vaultError").textContent =
-      "Le stockage du navigateur est inaccessible.";
-    $("vaultSubmit").disabled = true;
-    return;
+    $("cloudForm").style.display = "none";
+
+    $("vaultForm").style.display = "flex";
+
+    $("loginBackups").style.display = "flex";
+
+    const fresh = !source;
+
+    $("vaultConfirmGroup").hidden = !fresh;
+
+    $("vaultConfirm").required = fresh;
+
+    $("vaultPassword").minLength = fresh ? 12 : 1;
+
+    $("vaultPassword").autocomplete =
+      fresh ? "new-password" : "current-password";
+
+    $("vaultInstructions").textContent = fresh
+      ? "Choisis une nouvelle phrase secrète de 12 caractères minimum, différente du mot de passe Supabase."
+      : "Entre le mot de passe de ton coffre existant. Ce mot de passe reste sur ton appareil.";
+
+    updateRecoveryButtons();
+
   }
 
-  if (firstUse) {
-    $("vaultInstructions").textContent =
-      "Première connexion : choisis un mot de passe d'au moins 12 caractères.";
+  // CONNEXION SUPABASE
 
-    $("vaultPassword").autocomplete = "new-password";
-    $("vaultPassword").minLength = 12;
-    $("vaultConfirmGroup").hidden = false;
-    $("vaultConfirm").required = true;
-    $("vaultSubmit").textContent = "Créer mon espace sécurisé";
+  $("cloudForm").onsubmit = async event => {
 
-  } else {
-    $("vaultInstructions").textContent =
-      "Entre ton mot de passe pour retrouver tes données.";
-
-    $("vaultPassword").autocomplete = "current-password";
-  }
-
-  $("vaultForm").onsubmit = async event => {
     event.preventDefault();
 
-    let password = $("vaultPassword").value;
+    msg("");
 
-    $("vaultError").textContent = "";
-
-    if (firstUse && password.length < 12) {
-      $("vaultError").textContent =
-        "Choisis au moins 12 caractères.";
-      return;
-    }
-
-    if (firstUse && password !== $("vaultConfirm").value) {
-      $("vaultError").textContent =
-        "Les mots de passe ne correspondent pas.";
-      return;
-    }
-
-    if (!window.crypto || !crypto.subtle) {
-      $("vaultError").textContent =
-        "Ouvre ton application avec une adresse https://.";
-      return;
-    }
-
-    $("vaultSubmit").disabled = true;
-    $("vaultSubmit").textContent = "Ouverture du coffre…";
+    $("cloudSubmit").disabled = true;
 
     try {
-      await unlock(password);
+
+      if (!cloud) {
+        throw new Error(
+          "cloud.js ou supabase-config.js n'est pas chargé."
+        );
+      }
+
+      if (!crypto.subtle) {
+        throw new Error(
+          "Ouvre l'application en HTTPS."
+        );
+      }
+
+      user = await cloud.signIn(
+        $("cloudEmail").value,
+        $("cloudPassword").value
+      );
+
+      row = await cloud.readVault();
+
+      draftKey =
+        DRAFT +
+        user.id +
+        ":" +
+        crypto.randomUUID();
+
+      const oldRaw = localStorage.getItem(
+        OLD_VAULT
+      );
+
+      source = row
+        ? row.vault
+        : (oldRaw ? JSON.parse(oldRaw) : null);
+
+      showVaultForm();
 
     } catch (error) {
-      encryptionKey = null;
-      data = {};
 
-      $("vaultError").textContent =
-        error.name === "OperationError"
-          ? "Mot de passe incorrect ou coffre endommagé."
-          : error.message;
-
-      $("vaultSubmit").disabled = false;
-      $("vaultSubmit").textContent = "Réessayer";
-      return;
+      msg(error.message);
 
     } finally {
-      password = "";
-      $("vaultPassword").value = "";
-      $("vaultConfirm").value = "";
+
+      $("cloudPassword").value = "";
+
+      $("cloudSubmit").disabled = false;
+
     }
 
+  };
+
+  // OUVERTURE DU COFFRE
+
+  $("vaultForm").onsubmit = async event => {
+
+    event.preventDefault();
+
+    msg("");
+
+    $("vaultSubmit").disabled = true;
+
     try {
+
+      const password = $("vaultPassword").value;
+
+      if (source) {
+
+        const opened = await decrypt(
+          source,
+          password
+        );
+
+        key = opened.key;
+        salt = opened.salt;
+        data = opened.data;
+
+      } else {
+
+        if (
+          password.length < 12 ||
+          password !== $("vaultConfirm").value
+        ) {
+          throw new Error(
+            "Les mots de passe doivent correspondre et contenir au moins 12 caractères."
+          );
+        }
+
+        salt = crypto.getRandomValues(
+          new Uint8Array(16)
+        );
+
+        key = await makeKey(password, salt);
+
+        data = {};
+
+      }
+
+      const oldData = validateData(
+        readOldData()
+      );
+
+      if (Object.keys(oldData).length) {
+
+        const combined = {
+          ...data,
+          ...oldData
+        };
+
+        const different = Object.keys(oldData).some(
+          n => data[n] !== oldData[n]
+        );
+
+        if (different) {
+
+          const recovery = await encrypt(
+            JSON.stringify(combined)
+          );
+
+          archive(recovery);
+
+        }
+
+        if (!row) {
+
+          for (const name of KEYS) {
+
+            if (
+              !(name in data) &&
+              name in oldData
+            ) {
+              data[name] = oldData[name];
+            }
+
+          }
+
+        }
+
+      }
+
+      if (!row) {
+
+        if (!confirm(
+          "Enregistrer ce coffre chiffré dans ton compte Supabase ? L'ancien coffre local restera intact."
+        )) {
+          throw new Error("Migration annulée.");
+        }
+
+        const vault = await encrypt(
+          JSON.stringify(data)
+        );
+
+        row = await put(vault, null);
+
+        source = row.vault;
+
+      }
+
+      // Nettoyage des anciennes données en clair
+      // uniquement après sauvegarde.
+
+      if (
+        Object.keys(oldData).length &&
+        JSON.stringify(readOldData()) ===
+          JSON.stringify(oldData)
+      ) {
+
+        for (const name of Object.keys(oldData)) {
+
+          localStorage.removeItem(name);
+
+        }
+
+      }
+
+      $("vaultSaveStatus").textContent =
+        "☁️ Synchronisé avec Supabase";
+
       await startApplication();
 
     } catch (error) {
-      $("vaultError").textContent =
-        error.message + ". Actualise la page.";
+
+      msg(
+        scriptsStarted
+          ? error.message +
+            " — Actualise la page avant de réessayer."
+          : (
+              error.name === "OperationError"
+                ? "Mot de passe du coffre incorrect ou fichier endommagé."
+                : error.message
+            )
+      );
+
+      if (!ready && !scriptsStarted) {
+
+        key = null;
+
+        data = {};
+
+      }
+
+    } finally {
+
+      $("vaultPassword").value = "";
+
+      $("vaultConfirm").value = "";
+
+      if (!ready && !scriptsStarted) {
+        $("vaultSubmit").disabled = false;
+      }
+
     }
+
   };
+
+  // VERROUILLAGE ET DECONNEXION
+
+  async function lock() {
+
+    try {
+
+      await queue;
+
+      if (
+        saved !== revision ||
+        importBusy
+      ) {
+        throw new Error("Sauvegarde incomplète.");
+      }
+
+    } catch (_) {
+
+      alert(
+        "Sauvegarde non terminée. Exporte une copie avant de quitter."
+      );
+
+      return;
+
+    }
+
+    try {
+
+      if (user) {
+        await cloud.signOut();
+      }
+
+    } catch (_) {}
+
+    location.reload();
+
+  }
 
   $("vaultRetry").onclick = scheduleSave;
 
-  $("vaultLock").onclick = async () => {
+  $("vaultLock").onclick = lock;
+
+  $("cloudBack").onclick = lock;
+
+  window.addEventListener(
+    "beforeunload",
+    event => {
+
+      if (
+        revision !== saved ||
+        importBusy
+      ) {
+
+        event.preventDefault();
+
+        event.returnValue = "";
+
+      }
+
+    }
+  );
+
+  // EXPORT DES SAUVEGARDES
+
+  async function exportBackup() {
+
     try {
+
+      if (key && ready) {
+
+        download(
+          JSON.stringify(
+            await encrypt(JSON.stringify(data))
+          )
+        );
+
+      } else if (row) {
+
+        download(
+          JSON.stringify(row.vault)
+        );
+
+      } else if (source) {
+
+        download(
+          JSON.stringify(source)
+        );
+
+      } else {
+
+        alert("Aucune sauvegarde disponible.");
+
+      }
+
+    } catch (error) {
+
+      alert(
+        "Export impossible : " + error.message
+      );
+
+    }
+
+  }
+
+  // IMPORT DES SAUVEGARDES
+
+  const dialog = document.createElement("dialog");
+
+  dialog.innerHTML = `
+    <form id="backupForm" class="dialog-form">
+
+      <h2>Restaurer une sauvegarde</h2>
+
+      <p class="muted">
+        L'import remplace le coffre en ligne sur tous les appareils.
+        Une copie de l'ancien coffre en ligne sera conservée
+        sur cet appareil.
+      </p>
+
+      <label for="backupFile">
+        Fichier JSON chiffré
+      </label>
+
+      <input id="backupFile"
+             type="file"
+             accept=".json,application/json"
+             required>
+
+      <label for="backupPassword">
+        Mot de passe du fichier
+      </label>
+
+      <input id="backupPassword"
+             type="password"
+             required
+             autocomplete="off">
+
+      <p id="backupError" role="alert"></p>
+
+      <div class="dialog-actions">
+
+        <button type="button"
+                id="cancelBackup"
+                class="secondary-button">
+          Annuler
+        </button>
+
+        <button id="confirmBackup"
+                class="primary-button">
+          Restaurer
+        </button>
+
+      </div>
+
+    </form>
+  `;
+
+  document.body.appendChild(dialog);
+
+  dialog.addEventListener("cancel", e => {
+
+    if (importBusy) {
+      e.preventDefault();
+    }
+
+  });
+
+  function openBackup() {
+
+    if (!user || importBusy) return;
+
+    $("backupForm").reset();
+
+    $("backupError").textContent = "";
+
+    dialog.showModal();
+
+  }
+
+  $("cancelBackup").onclick = () => {
+
+    if (!importBusy) {
+      dialog.close();
+    }
+
+  };
+
+  $("backupForm").onsubmit = async event => {
+
+    event.preventDefault();
+
+    if (importBusy) return;
+
+    importBusy = true;
+
+    $("confirmBackup").disabled = true;
+
+    $("cancelBackup").disabled = true;
+
+    $("backupError").textContent = "";
+
+    try {
+
       await queue;
 
-      if (savedRevision !== revision) {
-        throw new Error("Sauvegarde incomplète");
+      if (revision !== saved) {
+        throw new Error(
+          "Exporte les modifications non synchronisées avant de restaurer."
+        );
       }
+
+      const file = $("backupFile").files[0];
+
+      if (!file || file.size > 8000000) {
+        throw new Error(
+          "Fichier absent ou trop volumineux."
+        );
+      }
+
+      const vault = JSON.parse(
+        await file.text()
+      );
+
+      await decrypt(
+        vault,
+        $("backupPassword").value
+      );
+
+      if (!confirm(
+        "Remplacer le coffre Supabase par cette sauvegarde sur tous les appareils ?"
+      )) {
+        return;
+      }
+
+      if (row) {
+
+        archive(row.vault);
+
+      }
+
+      row = await put(
+        vault,
+        row ? row.revision : null
+      );
+
+      importBusy = false;
+
+      alert(
+        "Sauvegarde restaurée. Reconnecte-toi avec le mot de passe du fichier importé."
+      );
+
+      try {
+
+        await cloud.signOut();
+
+      } catch (_) {}
 
       location.reload();
 
-    } catch {
-      alert("Attends une sauvegarde réussie avant de verrouiller.");
+    } catch (error) {
+
+      $("backupError").textContent =
+        error.name === "OperationError"
+          ? "Mot de passe du fichier incorrect ou fichier endommagé."
+          : error.message;
+
+      updateRecoveryButtons();
+
+    } finally {
+
+      importBusy = false;
+
+      $("backupPassword").value = "";
+
+      $("confirmBackup").disabled = false;
+
+      $("cancelBackup").disabled = false;
+
     }
+
   };
 
-  window.addEventListener("beforeunload", event => {
-    if (savedRevision !== revision) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-  });
-   // EXPORT ET IMPORT DES SAUVEGARDES    async function exportBackup() {     try {       await queue;        if (revision !== savedRevision) {         throw new Error("La sauvegarde n'est pas terminée.");       }        const raw = localStorage.getItem(VAULT);        if (!raw) {         alert("Aucune sauvegarde disponible pour le moment.");         return;       }        const blob = new Blob([raw], {         type: "application/json"       });        const url = URL.createObjectURL(blob);       const link = document.createElement("a");        link.href = url;       link.download =         "VisionBoard2027-" +         new Date().toISOString().slice(0, 10) +         ".json";        document.body.appendChild(link);       link.click();       link.remove();        setTimeout(() => URL.revokeObjectURL(url), 1000);      } catch (error) {       alert("Export impossible : " + error.message);     }   }    const backupDialog = document.createElement("dialog");    backupDialog.innerHTML = `     <form id="backupForm" class="dialog-form">        <h2>Restaurer ma sauvegarde</h2>        <p class="muted">         Attention : l'import remplacera tes données actuelles.         Exporte-les avant de continuer.       </p>        <label for="backupFile">         Fichier de sauvegarde       </label>        <input id="backupFile" type="file"              accept=".json,application/json" required>        <label for="backupPassword">         Mot de passe de la sauvegarde       </label>        <input id="backupPassword" type="password"              required autocomplete="off">        <p id="backupError" role="alert"></p>        <div class="dialog-actions">          <button type="button" id="cancelBackup"                 class="secondary-button">           Annuler         </button>          <button type="submit" id="confirmBackup"                 class="primary-button">           Restaurer         </button>        </div>      </form>   `;    document.body.appendChild(backupDialog);    function openBackup() {     $("backupForm").reset();     $("backupError").textContent = "";     backupDialog.showModal();   }    $("cancelBackup").onclick = () => backupDialog.close();    $("backupForm").onsubmit = async event => {     event.preventDefault();      const file = $("backupFile").files[0];     const password = $("backupPassword").value;      $("backupError").textContent = "";     $("confirmBackup").disabled = true;     $("cancelBackup").disabled = true;      try {       await queue;        if (revision !== savedRevision) {         throw new Error("Attends la fin de la sauvegarde actuelle.");       }        if (Object.keys(readOldData()).length) {         throw new Error(           "Des anciennes données doivent d'abord être transférées dans le coffre."         );       }        const previousVault = localStorage.getItem(VAULT);        if (!file || file.size > 8000000) {         throw new Error("Fichier absent ou trop volumineux.");       }        const raw = await file.text();       const vault = JSON.parse(raw);        if (!vault || vault.version !== 1 ||           typeof vault.salt !== "string" ||           typeof vault.iv !== "string" ||           typeof vault.content !== "string") {         throw new Error("Format de sauvegarde invalide.");       }        const backupSalt = fromBase64(vault.salt);       const backupIv = fromBase64(vault.iv);        if (backupSalt.length !== 16 || backupIv.length !== 12) {         throw new Error("Fichier de sauvegarde invalide.");       }        const backupKey = await makeKey(         password,         backupSalt       );        const decrypted = await crypto.subtle.decrypt(         {           name: "AES-GCM",           iv: backupIv         },         backupKey,         fromBase64(vault.content)       );        const restored = JSON.parse(decoder.decode(decrypted));        if (!restored || typeof restored !== "object" ||           Array.isArray(restored)) {         throw new Error("Données invalides.");       }        for (const name of Object.keys(restored)) {          if (!KEYS.includes(name) ||             typeof restored[name] !== "string") {           throw new Error("Données incompatibles.");         }          const value = JSON.parse(restored[name]);          if (name === "visionBoard2027Savings") {            if (!value ||               !Number.isSafeInteger(value.target) ||               value.target <= 0 ||               !Array.isArray(value.transactions) ||               !Array.isArray(value.plans)) {             throw new Error("Tirelire invalide.");           }          } else if (!Array.isArray(value)) {           throw new Error("Objectifs ou habitudes invalides.");         }       }        if (previousVault && !confirm(         "Remplacer toutes tes données actuelles par cette sauvegarde ?"       )) {         return;       }        if (localStorage.getItem(VAULT) !== previousVault ||           revision !== savedRevision) {         throw new Error("Les données actuelles ont changé. Réessaie.");       }        localStorage.setItem(VAULT, raw);       knownRaw = raw;        alert(         "Sauvegarde restaurée ! " +         "Reconnecte-toi avec le mot de passe du fichier importé."       );        location.reload();      } catch (error) {       $("backupError").textContent =         error.name === "OperationError"           ? "Mot de passe incorrect ou fichier endommagé."           : error.message;      } finally {       $("backupPassword").value = "";       $("confirmBackup").disabled = false;       $("cancelBackup").disabled = false;     }   };    function addBackupButtons(container) {      const exportButton = document.createElement("button");     exportButton.type = "button";     exportButton.className = "secondary-button";     exportButton.textContent = "📥 Exporter";     exportButton.onclick = exportBackup;      const importButton = document.createElement("button");     importButton.type = "button";     importButton.className = "secondary-button";     importButton.textContent = "📤 Importer";     importButton.onclick = openBackup;      container.append(exportButton, importButton);   }    addBackupButtons(toolbar);    const loginButtons = document.createElement("div");   loginButtons.className = "savings-buttons";    addBackupButtons(loginButtons);   login.querySelector(".panel").appendChild(loginButtons);
+  // BOUTONS EXPORTER ET IMPORTER
+
+  for (const container of [
+    toolbar,
+    $("loginBackups")
+  ]) {
+
+    const exp = document.createElement("button");
+
+    exp.type = "button";
+    exp.className = "secondary-button";
+    exp.textContent = "📥 Exporter";
+    exp.onclick = exportBackup;
+
+    const imp = document.createElement("button");
+
+    imp.type = "button";
+    imp.className = "secondary-button";
+    imp.textContent = "📤 Importer";
+    imp.onclick = openBackup;
+
+    container.append(exp, imp);
+
+  }
+
+})();
