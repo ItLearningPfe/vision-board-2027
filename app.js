@@ -168,7 +168,7 @@ const initialGoals = [
 
 function loadGoals() {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = window.visionStorage.getItem(STORAGE_KEY);
     if (!saved) return initialGoals;
 
     const data = JSON.parse(saved);
