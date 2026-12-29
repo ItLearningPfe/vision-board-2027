@@ -6,12 +6,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fff8f5">
   <title>Vision Board 2027</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
-  
-<link rel="stylesheet" href="habits.css">
-<script src="habits.js?v=2" defer></script>
 
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="habits.css">
+  <link rel="stylesheet" href="savings.css">
+
+  <script src="app.js" defer></script>
+  <script src="habits.js?v=2" defer></script>
+  <script src="savings.js?v=1" defer></script>
 </head>
 <body>
 
@@ -20,9 +22,6 @@
   <h1>Vision Board 2027</h1>
   <p>Rêver · Planifier · Réaliser</p>
 </header>
-
-  
-
 
 <nav class="navigation">
   <a href="#accueil">Accueil</a>
@@ -36,14 +35,19 @@
   <section class="panel">
     <p class="eyebrow">MON ANNÉE 2027</p>
     <h2>Ma progression annuelle</h2>
+
     <div class="summary">
       <strong id="globalPercent">0 %</strong>
       <span id="globalCount">0 étape terminée</span>
     </div>
+
     <div class="progression">
       <div id="globalBar"></div>
     </div>
-    <p class="muted">Chaque petit pas me rapproche de mes rêves. ✨</p>
+
+    <p class="muted">
+      Chaque petit pas me rapproche de mes rêves. ✨
+    </p>
   </section>
 
   <section id="objectifs">
@@ -52,6 +56,7 @@
         <p class="eyebrow">MES RÊVES, MES PROJETS</p>
         <h2>Mes objectifs</h2>
       </div>
+
       <button class="primary-button" id="addGoalBtn">
         + Ajouter
       </button>
@@ -72,22 +77,21 @@
     </div>
 
     <div id="goalList" class="grille"></div>
+
     <p id="emptyMessage" class="empty-message" hidden>
       Aucun objectif dans cette catégorie.
     </p>
   </section>
 
-  <section id="tirelire" class="panel">
-    <p class="eyebrow">MON FUTUR, MA LIBERTÉ</p>
-    <h2>Ma tirelire</h2>
-    <p class="montant">10 000 €</p>
-    <p class="muted">Mon objectif d'épargne pour 2027.</p>
-    <p>Le suivi détaillé de ton épargne arrivera dans une prochaine étape.</p>
+  <!-- Suivi des habitudes -->
+  <section id="habitudes" class="panel">
+    <div id="habitApp"></div>
   </section>
 
-<section id="habitudes" class="panel">
-  <div id="habitApp"></div>
-</section>
+  <!-- Tirelire interactive -->
+  <section id="tirelire" class="panel">
+    <div id="savingsApp"></div>
+  </section>
 
 </main>
 
@@ -95,9 +99,10 @@
   ✦ Vision Board 2027 · Mon année ✦
 </footer>
 
-<!-- Fenêtre d'ajout et de modification d'objectif -->
+<!-- Ajout et modification d'objectif -->
 <dialog id="goalDialog">
   <form id="goalForm" class="dialog-form">
+
     <h2 id="goalDialogTitle">Nouvel objectif</h2>
 
     <label for="goalTitle">Nom de l'objectif</label>
@@ -118,7 +123,9 @@
     <label for="goalDeadline">Échéance</label>
     <input id="goalDeadline" type="date">
 
-    <label for="goalImage">Adresse d'une image (facultatif)</label>
+    <label for="goalImage">
+      Adresse d'une image (facultatif)
+    </label>
     <input id="goalImage" type="url"
            placeholder="https://...">
 
@@ -134,18 +141,24 @@
 
     <div class="dialog-actions">
       <button type="button" class="secondary-button"
-              id="cancelGoal">Annuler</button>
+              id="cancelGoal">
+        Annuler
+      </button>
+
       <button type="submit" class="primary-button">
         Enregistrer
       </button>
     </div>
+
   </form>
 </dialog>
 
-<!-- Fenêtre de modification d'une sous-étape -->
+<!-- Modification d'une sous-étape -->
 <dialog id="stepDialog">
   <form id="stepForm" class="dialog-form">
+
     <h2>Modifier la sous-étape</h2>
+
     <label for="stepTitle">Nom de la sous-étape</label>
     <input id="stepTitle" required maxlength="150">
 
@@ -154,11 +167,15 @@
 
     <div class="dialog-actions">
       <button type="button" class="secondary-button"
-              id="cancelStep">Annuler</button>
+              id="cancelStep">
+        Annuler
+      </button>
+
       <button type="submit" class="primary-button">
         Enregistrer
       </button>
     </div>
+
   </form>
 </dialog>
 
