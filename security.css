@@ -1,0 +1,77 @@
+
+#visionContent[hidden],
+#vaultLogin[hidden],
+#vaultConfirmGroup[hidden],
+#vaultRetry[hidden] {
+  display: none !important;
+}
+
+.vault-login {
+  max-width: 430px;
+  margin: 10vh auto;
+  padding: 18px;
+}
+
+.vault-login .panel {
+  padding: 30px;
+  text-align: center;
+}
+
+.vault-login h1 {
+  font-family: Georgia, serif;
+  font-size: 2rem;
+  color: #63394b;
+}
+
+.vault-icon {
+  width: 75px;
+  height: 75px;
+  border-radius: 50%;
+  background: #f4d6df;
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  margin: auto;
+}
+
+.vault-form {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 12px;
+}
+
+.vault-form input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #e9afc2;
+  border-radius: 12px;
+}
+
+#vaultError {
+  color: #a34a62;
+  font-size: 0.9rem;
+}
+
+.vault-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 20px;
+  background: #fff8f5;
+}
+
+#vaultSaveStatus {
+  font-size: 0.85rem;
+  color: #63394b;
+}
+
+.vault-toolbar button {
+  background: #f4d6df;
+  color: #63394b;
+  border: none;
+  border-radius: 20px;
+  padding: 8px 14px;
+}
