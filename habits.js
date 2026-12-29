@@ -42,7 +42,7 @@
   let habits;
 
   try {
-    const saved = localStorage.getItem(KEY);
+    const saved = window.visionStorage.getItem(KEY);
     habits = saved ? JSON.parse(saved) : defaults;
     if (!Array.isArray(habits)) habits = defaults;
   } catch {
