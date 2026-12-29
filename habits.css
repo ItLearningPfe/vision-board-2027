@@ -1,0 +1,173 @@
+
+#habitudes {
+  scroll-margin-top: 85px;
+}
+
+.habit-calendar {
+  background: #fff8f5;
+  border: 1px solid #f4d6df;
+  border-radius: 20px;
+  padding: 16px;
+  margin: 20px 0;
+}
+
+.habit-month {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.habit-month button {
+  background: #f4d6df;
+  border: none;
+  border-radius: 12px;
+  padding: 8px 14px;
+  color: #63394b;
+}
+
+.habit-month button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.habit-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  text-align: center;
+}
+
+.habit-day {
+  border: 1px solid #f4d6df;
+  border-radius: 10px;
+  min-height: 48px;
+  background: white;
+  color: #63394b;
+  padding: 4px;
+}
+
+.habit-day.has-activity {
+  background: #f4d6df;
+}
+
+.habit-day.selected {
+  background: #63394b;
+  color: white;
+  border-color: #c5a059;
+}
+
+.habit-day small {
+  display: block;
+  font-size: 0.68rem;
+}
+
+.habit-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 0;
+  border-bottom: 1px solid #f4d6df;
+}
+
+.habit-item input {
+  width: 21px;
+  height: 21px;
+  accent-color: #b66f8a;
+  flex-shrink: 0;
+}
+
+.habit-info {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.habit-info strong {
+  display: block;
+}
+
+.habit-info small {
+  display: block;
+  color: #967889;
+}
+
+.habit-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.habit-tools button {
+  background: #f4d6df;
+  border: none;
+  border-radius: 8px;
+  color: #63394b;
+  padding: 6px 9px;
+}
+
+.habit-streak {
+  color: #a17b36 !important;
+}
+
+.habit-stats {
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+.habit-stats table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.habit-stats td,
+.habit-stats th {
+  text-align: left;
+  padding: 10px;
+  border-bottom: 1px solid #f4d6df;
+}
+
+.habit-stats th {
+  background: #fff8f5;
+}
+
+.habit-days-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.habit-days-options label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#habitApp [hidden] {
+  display: none !important;
+}
+
+@media (max-width: 600px) {
+  .habit-calendar {
+    padding: 10px;
+  }
+
+  .habit-grid {
+    gap: 3px;
+  }
+
+  .habit-day {
+    min-height: 42px;
+    font-size: 0.85rem;
+  }
+
+  .habit-item {
+    gap: 7px;
+  }
+
+  .habit-stats table {
+    min-width: 340px;
+  }
+}
