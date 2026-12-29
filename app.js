@@ -193,7 +193,7 @@ const goalDialog = document.getElementById("goalDialog");
 const stepDialog = document.getElementById("stepDialog");
 
 function saveGoals() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(goals));
+  window.visionStorage.setItem(STORAGE_KEY, JSON.stringify(goals));
 }
 
 function createElement(tag, className, text) {
