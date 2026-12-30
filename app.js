@@ -186,6 +186,7 @@ function loadGoals() {
 let goals = loadGoals();
 let editingGoalId = null;
 let editingStepId = null;
+const expandedGoals = new Set();
 
 const goalList = document.getElementById("goalList");
 const goalDialog = document.getElementById("goalDialog");
@@ -560,15 +561,71 @@ function renderGoals() {
     );
 
     actions.append(edit, remove);
-    content.appendChild(actions);
+    
+content.appendChild(actions);
 
-    content.appendChild(
-      createElement(
-        "p",
-        "steps-title",
-        "Mes sous-étapes"
-      )
-    );
+// Bouton pour afficher ou masquer les sous-étapes
+const isExpanded = expandedGoals.has(goal.id);
+
+const toggleSteps = createElement(
+  "button",
+  "toggle-steps-button",
+  (isExpanded ? "Masquer" : "Afficher") +
+    " les sous-étapes (" +
+    goal.steps.length +
+    ")" +
+    (isExpanded ? " ▴" : " ▾")
+);
+
+toggleSteps.type = "button";
+
+toggleSteps.setAttribute(
+  "aria-expanded",
+  String(isExpanded)
+);
+
+toggleSteps.setAttribute(
+  "aria-controls",
+  "steps-" + goal.id
+);
+
+content.appendChild(toggleSteps);
+
+// Conteneur des sous-étapes
+const stepsContainer = createElement(
+  "div",
+  "collapsible-steps"
+);
+
+stepsContainer.id = "steps-" + goal.id;
+stepsContainer.hidden = !isExpanded;
+
+toggleSteps.addEventListener("click", () => {
+  const opening = stepsContainer.hidden;
+
+  stepsContainer.hidden = !opening;
+
+  if (opening) {
+    expandedGoals.add(goal.id);
+  } else {
+    expandedGoals.delete(goal.id);
+  }
+
+  toggleSteps.textContent =
+    (opening ? "Masquer" : "Afficher") +
+    " les sous-étapes (" +
+    goal.steps.length +
+    ")" +
+    (opening ? " ▴" : " ▾");
+
+  toggleSteps.setAttribute(
+    "aria-expanded",
+    String(opening)
+  );
+});
+
+content.appendChild(stepsContainer);
+
 
     const list =
       createElement("ul", "step-list");
@@ -672,7 +729,7 @@ function renderGoals() {
       list.appendChild(item);
     });
 
-    content.appendChild(list);
+    stepsContainer.appendChild(list);
 
     const addForm =
       createElement("form", "add-step-form");
