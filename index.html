@@ -22,7 +22,7 @@
 
   <!-- Connexion et sauvegarde Supabase -->
   <script src="supabase-config.js" defer></script>
-  <script src="cloud.js?v=1" defer></script>
+  <script src="cloud.js?v=2" defer></script>
   <script src="security.js?v=4" defer></script>
 </head>
 
@@ -136,11 +136,35 @@
     <label for="goalDeadline">Échéance</label>
     <input id="goalDeadline" type="date">
 
-    <label for="goalImage">
-      Adresse d'une image (facultatif)
-    </label>
-    <input id="goalImage" type="url"
-           placeholder="https://...">
+   
+
+<label for="goalImage">
+  Image du projet (facultatif)
+</label>
+
+<div class="project-image-picker">
+
+  <input id="goalImage"
+         type="file"
+         accept="image/*"
+         hidden>
+
+  <label for="goalImage" class="photo-upload-button">
+    📷 Choisir une photo
+  </label>
+
+  <p id="goalImageName" class="photo-hint">
+    Depuis mon téléphone ou mon ordinateur
+  </p>
+
+  <img id="goalImagePreview"
+       class="project-image-preview"
+       alt="Aperçu de la photo"
+       hidden>
+
+</div>
+
+
 
     <label class="check-label">
       <input id="goalProgressive" type="checkbox">
