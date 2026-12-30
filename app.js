@@ -914,6 +914,7 @@ photoForm.addEventListener(
     try {
       let image = goal?.image || "";
       let imagePath = goal?.imagePath || "";
+      const oldImagePath = imagePath;
 
       if (file) {
         photoHint.textContent =
@@ -949,11 +950,24 @@ photoForm.addEventListener(
         });
       }
 
-      saveGoals();
+     
+saveGoals();
 
-      goalDialog.close();
+goalDialog.close();
 
-      render();
+render();
+
+await window.visionStorage.flush();
+
+if (
+  oldImagePath &&
+  oldImagePath !== imagePath &&
+  !goals.some(g => g.imagePath === oldImagePath)
+) {
+  await window.visionCloud
+    .deleteProjectImage(oldImagePath);
+}
+
 
     } catch (error) {
       photoHint.textContent =
@@ -986,22 +1000,51 @@ document.getElementById("cancelGoal")
 // SUPPRIMER UN OBJECTIF
 // =====================================
 
-function deleteGoal(id) {
+
+async function deleteGoal(id) {
   const goal = goals.find(g => g.id === id);
 
-  if (!goal) return;
+  if (!goal || photoBusy) return;
 
   if (!confirm(
-    `Supprimer "${goal.title}" et toutes ses sous-étapes ?`
+    `Supprimer définitivement "${goal.title}", sa photo et toutes ses sous-étapes ?`
   )) {
     return;
   }
 
-  goals = goals.filter(g => g.id !== id);
+  photoBusy = true;
 
-  saveGoals();
-  render();
+  try {
+    const oldImagePath = goal.imagePath;
+
+    goals = goals.filter(g => g.id !== id);
+
+    expandedGoals.delete(id);
+
+    saveGoals();
+    render();
+
+    await window.visionStorage.flush();
+
+    if (
+      oldImagePath &&
+      !goals.some(g => g.imagePath === oldImagePath)
+    ) {
+      await window.visionCloud
+        .deleteProjectImage(oldImagePath);
+    }
+
+  } catch (error) {
+    alert(
+      "Suppression non entièrement terminée : " +
+      error.message
+    );
+
+  } finally {
+    photoBusy = false;
+  }
 }
+
 
 // =====================================
 // MODIFIER UNE SOUS-ÉTAPE
