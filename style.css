@@ -702,3 +702,22 @@ dialog::backdrop {
   display: none !important;
 }
 
+/* Cadre des photos des objectifs */
+
+.carte-image-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--creme);
+}
+
+.carte-image-frame .carte-image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
