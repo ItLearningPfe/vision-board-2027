@@ -207,11 +207,12 @@ h2 {
 }
 
 .carte-image {
-  width: 100%;
-  height: 250px;
-  object-fit: contain;
-  object-position: center;
   display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: center;
   background: var(--creme);
 }
 
@@ -489,15 +490,141 @@ dialog::backdrop {
   margin: 0;
 }
 
+/* =====================================
+   ÉDITEUR DE CADRAGE DES PHOTOS
+   ===================================== */
+
+.photo-editor {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.photo-editor[hidden] {
+  display: none !important;
+}
+
+.photo-editor-title {
+  font-family: Georgia, serif;
+  font-size: 16px;
+  color: var(--bordeaux);
+  text-align: center;
+  margin: 0;
+}
+
+.photo-crop-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--rose);
+  border: 1px solid #e8c5d1;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.photo-crop-frame:active {
+  cursor: grabbing;
+}
+
 .project-image-preview {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: block;
   width: 100%;
-  height: 250px;
-  object-fit: contain;
-  object-position: center;
-  background: var(--creme);
+  height: 100%;
+  object-fit: cover;
+  transform-origin: center;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Grille de centrage */
+
+.photo-crop-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(
+      to right,
+      transparent calc(33.333% - 0.5px),
+      #ffffff80 calc(33.333% - 0.5px),
+      #ffffff80 calc(33.333% + 0.5px),
+      transparent calc(33.333% + 0.5px),
+      transparent calc(66.666% - 0.5px),
+      #ffffff80 calc(66.666% - 0.5px),
+      #ffffff80 calc(66.666% + 0.5px),
+      transparent calc(66.666% + 0.5px)
+    ),
+    linear-gradient(
+      to bottom,
+      transparent calc(33.333% - 0.5px),
+      #ffffff80 calc(33.333% - 0.5px),
+      #ffffff80 calc(33.333% + 0.5px),
+      transparent calc(33.333% + 0.5px),
+      transparent calc(66.666% - 0.5px),
+      #ffffff80 calc(66.666% - 0.5px),
+      #ffffff80 calc(66.666% + 0.5px),
+      transparent calc(66.666% + 0.5px)
+    );
+}
+
+/* Commandes de zoom */
+
+.photo-zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.photo-zoom-controls button {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 1px solid var(--blush);
+  border-radius: 50%;
+  background: var(--rose);
+  color: var(--bordeaux);
+  font-size: 20px;
+  padding: 0;
+}
+
+.photo-zoom-controls input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  accent-color: var(--or);
+  cursor: pointer;
+}
+
+.photo-zoom-value {
+  color: var(--texte-doux);
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.photo-reset-button {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--blush);
   border-radius: 12px;
-  border: 1px solid #e8c5d1;
+  background: var(--creme);
+  color: var(--bordeaux);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.photo-reset-button:hover {
+  background: var(--rose);
 }
 
 
