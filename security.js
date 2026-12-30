@@ -566,6 +566,15 @@ function updateRecoveryButtons() {
   }
 
   window.visionStorage = {
+    async flush() {
+  await queue;
+
+  if (saved !== revision) {
+    throw new Error(
+      "La synchronisation n'est pas terminée."
+    );
+  }
+},
 
     getItem(name) {
 
