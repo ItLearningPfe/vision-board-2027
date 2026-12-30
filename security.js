@@ -111,7 +111,10 @@
                  autocomplete="new-password">
 
         </div>
-
+<label class="remember-device">
+  <input id="rememberDevice" type="checkbox">
+  Se souvenir de moi sur cet appareil
+</label>
         <button id="vaultSubmit"
                 type="submit"
                 class="primary-button">
@@ -169,6 +172,68 @@
   const msg = text => {
     $("vaultError").textContent = text;
   };
+
+  // MEMORISATION DE L'APPAREIL
+
+  function openDeviceDB() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(
+        "VisionBoard2027Device", 1
+      );
+
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore("keys");
+      };
+
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  async function deviceStorage(action, value) {
+    const db = await openDeviceDB();
+
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(
+          "keys", "readwrite"
+        );
+
+        const store = tx.objectStore("keys");
+
+        let request;
+
+        if (action === "save") {
+          request = store.put(value, "device");
+        } else if (action === "read") {
+          request = store.get("device");
+        } else {
+          request = store.delete("device");
+        }
+
+        tx.oncomplete = () => resolve(request.result);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  async function rememberDevice() {
+    await deviceStorage("save", {
+      userId: user.id,
+      key: key,
+      salt: to64(salt)
+    });
+
+    cloud.rememberCurrentSession();
+  }
+
+  async function forgetDevice() {
+    cloud.forgetSession();
+    await deviceStorage("delete");
+  }
 
   // FONCTIONS DE CHIFFREMENT
 
@@ -834,6 +899,21 @@
       $("vaultSaveStatus").textContent =
         "☁️ Synchronisé avec Supabase";
 
+      try {
+        if ($("rememberDevice").checked) {
+          await rememberDevice();
+        } else {
+          await forgetDevice();
+        }
+      } catch (error) {
+        cloud.forgetSession();
+
+        alert(
+          "Cet appareil n'a pas pu être mémorisé. " +
+          "Tu peux continuer à utiliser ton espace."
+        );
+      }
+
       await startApplication();
 
     } catch (error) {
@@ -898,9 +978,11 @@
 
     try {
 
-      if (user) {
-        await cloud.signOut();
-      }
+     await forgetDevice();
+
+if (user) {
+  await cloud.signOut();
+}
 
     } catch (_) {}
 
@@ -1121,11 +1203,10 @@
         "Sauvegarde restaurée. Reconnecte-toi avec le mot de passe du fichier importé."
       );
 
-      try {
-
-        await cloud.signOut();
-
-      } catch (_) {}
+   try {
+  await forgetDevice();
+  await cloud.signOut();
+} catch (_) {}
 
       location.reload();
 
@@ -1176,5 +1257,88 @@
     container.append(exp, imp);
 
   }
+
+  // CONNEXION AUTOMATIQUE
+
+  async function autoLogin() {
+    $("cloudSubmit").disabled = true;
+
+    try {
+      const remembered = await deviceStorage("read");
+
+      if (!remembered) return;
+
+      user = await cloud.restoreSession();
+
+      if (!user) {
+        await forgetDevice();
+        return;
+      }
+
+      row = await cloud.readVault();
+
+      draftKey =
+        DRAFT + user.id + ":" + crypto.randomUUID();
+
+      const oldRaw = localStorage.getItem(OLD_VAULT);
+
+      source = row
+        ? row.vault
+        : (oldRaw ? JSON.parse(oldRaw) : null);
+
+      showVaultForm();
+
+      if (
+        !row ||
+        remembered.userId !== user.id ||
+        remembered.salt !== row.vault.salt ||
+        Object.keys(readOldData()).length
+      ) {
+        await forgetDevice();
+        return;
+      }
+
+      verifyEnvelope(row.vault);
+
+      const bytes = await crypto.subtle.decrypt(
+        {
+          name: "AES-GCM",
+          iv: from64(row.vault.iv)
+        },
+        remembered.key,
+        from64(row.vault.content)
+      );
+
+      data = validateData(
+        JSON.parse(dec.decode(bytes))
+      );
+
+      key = remembered.key;
+      salt = from64(row.vault.salt);
+
+      $("vaultSaveStatus").textContent =
+        "☁️ Synchronisé avec Supabase";
+
+      await startApplication();
+
+    } catch (error) {
+      if (!scriptsStarted) {
+        key = null;
+        data = {};
+
+        try {
+          await forgetDevice();
+        } catch (_) {}
+
+        msg("Reconnecte-toi pour ouvrir ton espace.");
+      } else {
+        msg("Actualise la page avant de réessayer.");
+      }
+    } finally {
+      $("cloudSubmit").disabled = false;
+    }
+  }
+
+  autoLogin();
 
 })();
