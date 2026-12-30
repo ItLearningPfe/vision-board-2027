@@ -632,13 +632,22 @@ function updateRecoveryButtons() {
 
     await loadScript("savings.js?v=secure-cloud1");
 
-    ready = true;
+    
+ready = true;
 
-    login.hidden = true;
+login.hidden = true;
 
-    content.hidden = false;
+content.hidden = false;
 
-    updateRecoveryButtons();
+// Supprimer l'ancien coffre local uniquement
+// si le coffre Supabase est disponible.
+
+if (row && saved === revision) {
+  localStorage.removeItem(OLD_VAULT);
+}
+
+updateRecoveryButtons();
+
 
   }
 
