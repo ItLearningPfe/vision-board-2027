@@ -1,4 +1,3 @@
-
 const STORAGE_KEY = "visionBoard2027Goals";
 
 const images = {
@@ -11,7 +10,7 @@ const images = {
   "Maison": "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?w=800"
 };
 
-const makeSteps = (names) => names.map((title, i) => ({
+const makeSteps = (names) => names.map((title) => ({
   id: crypto.randomUUID(),
   title,
   deadline: "",
@@ -193,19 +192,27 @@ const goalDialog = document.getElementById("goalDialog");
 const stepDialog = document.getElementById("stepDialog");
 
 function saveGoals() {
-  window.visionStorage.setItem(STORAGE_KEY, JSON.stringify(goals));
+  window.visionStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify(goals)
+  );
 }
 
 function createElement(tag, className, text) {
   const element = document.createElement(tag);
+
   if (className) element.className = className;
   if (text !== undefined) element.textContent = text;
+
   return element;
 }
 
 function formatDate(date) {
   if (!date) return "";
-  return new Date(date + "T12:00:00").toLocaleDateString("fr-FR");
+
+  return new Date(
+    date + "T12:00:00"
+  ).toLocaleDateString("fr-FR");
 }
 
 function getProgress(goal) {
@@ -215,7 +222,9 @@ function getProgress(goal) {
   return {
     total,
     completed,
-    percent: total ? Math.round(completed / total * 100) : 0
+    percent: total
+      ? Math.round(completed / total * 100)
+      : 0
   };
 }
 
@@ -223,7 +232,10 @@ function updateGlobalProgress() {
   const allSteps = goals.flatMap(g => g.steps);
   const completed = allSteps.filter(s => s.done).length;
   const total = allSteps.length;
-  const percent = total ? Math.round(completed / total * 100) : 0;
+
+  const percent = total
+    ? Math.round(completed / total * 100)
+    : 0;
 
   document.getElementById("globalPercent").textContent =
     percent + " %";
@@ -235,10 +247,193 @@ function updateGlobalProgress() {
     percent + "%";
 }
 
+// =====================================
+// GESTION DES PHOTOS
+// =====================================
+
+const photoInput =
+  document.getElementById("goalImage");
+
+const photoPreview =
+  document.getElementById("goalImagePreview");
+
+const photoHint =
+  document.getElementById("goalImageName");
+
+const photoForm =
+  document.getElementById("goalForm");
+
+let photoBusy = false;
+let previewURL = null;
+let previewVersion = 0;
+let photoRenderVersion = 0;
+
+const cardPhotoURLs = new Set();
+
+function clearPreview() {
+  previewVersion++;
+
+  if (previewURL) {
+    URL.revokeObjectURL(previewURL);
+  }
+
+  previewURL = null;
+
+  photoPreview.removeAttribute("src");
+  photoPreview.hidden = true;
+}
+
+function resetPhotoPicker(goal = null) {
+  photoInput.value = "";
+  clearPreview();
+
+  photoHint.textContent =
+    "Depuis mon téléphone ou mon ordinateur";
+
+  const version = previewVersion;
+
+  if (goal?.imagePath) {
+    window.visionCloud
+      .getProjectImage(goal.imagePath)
+      .then(blob => {
+        if (version !== previewVersion) return;
+
+        previewURL = URL.createObjectURL(blob);
+        photoPreview.src = previewURL;
+        photoPreview.hidden = false;
+      })
+      .catch(() => {
+        if (version === previewVersion) {
+          photoHint.textContent =
+            "Photo actuelle indisponible. Tu peux en choisir une nouvelle.";
+        }
+      });
+
+  } else if (goal) {
+    photoPreview.src =
+      goal.image ||
+      images[goal.category] ||
+      images.Maison;
+
+    photoPreview.hidden = false;
+  }
+}
+
+photoInput.addEventListener("change", () => {
+  const file = photoInput.files[0];
+
+  if (!file) return;
+
+  clearPreview();
+
+  previewURL = URL.createObjectURL(file);
+  photoPreview.src = previewURL;
+  photoPreview.hidden = false;
+
+  photoHint.textContent = file.name;
+});
+
+goalDialog.addEventListener("close", clearPreview);
+
+goalDialog.addEventListener("cancel", event => {
+  if (photoBusy) event.preventDefault();
+});
+
+async function compressProjectPhoto(file) {
+  if (
+    !file.type.startsWith("image/") ||
+    file.type === "image/svg+xml"
+  ) {
+    throw new Error(
+      "Choisis une photo JPG, PNG ou WebP."
+    );
+  }
+
+  if (file.size > 30 * 1024 * 1024) {
+    throw new Error(
+      "Photo trop volumineuse (30 Mo maximum avant compression)."
+    );
+  }
+
+  const url = URL.createObjectURL(file);
+
+  try {
+    const img = new Image();
+
+    img.src = url;
+
+    await img.decode();
+
+    const ratio = Math.min(
+      1,
+      1200 / Math.max(
+        img.naturalWidth,
+        img.naturalHeight
+      )
+    );
+
+    const canvas =
+      document.createElement("canvas");
+
+    canvas.width = Math.max(
+      1,
+      Math.round(img.naturalWidth * ratio)
+    );
+
+    canvas.height = Math.max(
+      1,
+      Math.round(img.naturalHeight * ratio)
+    );
+
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#ffffff";
+
+    ctx.fillRect(
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+
+    ctx.drawImage(
+      img,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+
+    const blob = await new Promise(resolve =>
+      canvas.toBlob(resolve, "image/jpeg", 0.82)
+    );
+
+    if (!blob) {
+      throw new Error(
+        "Impossible de compresser la photo."
+      );
+    }
+
+    return blob;
+
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 function renderGoals() {
+  const version = ++photoRenderVersion;
+
   goalList.replaceChildren();
 
-  const filter = document.getElementById("categoryFilter").value;
+  for (const url of cardPhotoURLs) {
+    URL.revokeObjectURL(url);
+  }
+
+  cardPhotoURLs.clear();
+
+  const filter =
+    document.getElementById("categoryFilter").value;
 
   const visibleGoals = goals.filter(g =>
     filter === "Toutes" || g.category === filter
@@ -249,75 +444,168 @@ function renderGoals() {
 
   visibleGoals.forEach(goal => {
     const progress = getProgress(goal);
-    const card = createElement("article", "carte");
 
-    const image = createElement("img", "carte-image");
-    image.src = goal.image || images[goal.category] || images.Maison;
+    const card =
+      createElement("article", "carte");
+
+    const image =
+      createElement("img", "carte-image");
+
+    image.src =
+      goal.image ||
+      images[goal.category] ||
+      images.Maison;
+
     image.alt = goal.title;
     image.loading = "lazy";
+
     image.onerror = () => {
       image.style.display = "none";
     };
+
     card.appendChild(image);
 
-    const content = createElement("div", "carte-contenu");
+    // Charger la photo privée depuis Supabase
+    if (goal.imagePath) {
+      window.visionCloud
+        .getProjectImage(goal.imagePath)
+        .then(blob => {
+          if (version !== photoRenderVersion) return;
 
-    content.appendChild(createElement("h3", "", goal.title));
-    content.appendChild(createElement("p", "carte-meta", goal.category));
+          const url = URL.createObjectURL(blob);
+
+          cardPhotoURLs.add(url);
+
+          image.style.display = "";
+          image.src = url;
+        })
+        .catch(error => {
+          console.warn(
+            "Photo privée indisponible",
+            error
+          );
+        });
+    }
+
+    const content =
+      createElement("div", "carte-contenu");
+
+    content.appendChild(
+      createElement("h3", "", goal.title)
+    );
+
+    content.appendChild(
+      createElement(
+        "p",
+        "carte-meta",
+        goal.category
+      )
+    );
 
     if (goal.deadline) {
-      content.appendChild(createElement(
-        "p", "carte-meta",
-        "Échéance : " + formatDate(goal.deadline)
-      ));
+      content.appendChild(
+        createElement(
+          "p",
+          "carte-meta",
+          "Échéance : " +
+            formatDate(goal.deadline)
+        )
+      );
     }
 
     const summary = createElement(
-      "p", "carte-meta",
+      "p",
+      "carte-meta",
       `${progress.completed} / ${progress.total} étapes · ${progress.percent} %`
     );
+
     content.appendChild(summary);
 
-    const bar = createElement("div", "progression");
-    const fill = createElement("div");
+    const bar =
+      createElement("div", "progression");
+
+    const fill =
+      createElement("div");
+
     fill.style.width = progress.percent + "%";
+
     bar.appendChild(fill);
     content.appendChild(bar);
 
-    const actions = createElement("div", "carte-actions");
+    const actions =
+      createElement("div", "carte-actions");
 
-    const edit = createElement("button", "small-button", "✏️ Modifier");
+    const edit = createElement(
+      "button",
+      "small-button",
+      "✏️ Modifier"
+    );
+
     edit.type = "button";
-    edit.addEventListener("click", () => openGoalEditor(goal.id));
 
-    const remove = createElement("button", "small-button delete", "🗑️ Supprimer");
+    edit.addEventListener("click", () =>
+      openGoalEditor(goal.id)
+    );
+
+    const remove = createElement(
+      "button",
+      "small-button delete",
+      "🗑️ Supprimer"
+    );
+
     remove.type = "button";
-    remove.addEventListener("click", () => deleteGoal(goal.id));
+
+    remove.addEventListener("click", () =>
+      deleteGoal(goal.id)
+    );
 
     actions.append(edit, remove);
     content.appendChild(actions);
 
-    content.appendChild(createElement("p", "steps-title", "Mes sous-étapes"));
+    content.appendChild(
+      createElement(
+        "p",
+        "steps-title",
+        "Mes sous-étapes"
+      )
+    );
 
-    const list = createElement("ul", "step-list");
+    const list =
+      createElement("ul", "step-list");
 
     goal.steps.forEach((step, index) => {
-      const item = createElement("li", "step-item");
+      const item =
+        createElement("li", "step-item");
 
       const previousStepsDone = goal.steps
         .slice(0, index)
         .every(s => s.done);
 
-      const checkbox = document.createElement("input");
+      const checkbox =
+        document.createElement("input");
+
       checkbox.type = "checkbox";
       checkbox.checked = Boolean(step.done);
+
       checkbox.disabled =
-        Boolean(goal.progressive) && !previousStepsDone && !step.done;
-      checkbox.setAttribute("aria-label", "Terminer " + step.title);
+        Boolean(goal.progressive) &&
+        !previousStepsDone &&
+        !step.done;
+
+      checkbox.setAttribute(
+        "aria-label",
+        "Terminer " + step.title
+      );
 
       checkbox.addEventListener("change", () => {
-        if (goal.progressive && !checkbox.checked) {
-          goal.steps.slice(index).forEach(s => s.done = false);
+        if (
+          goal.progressive &&
+          !checkbox.checked
+        ) {
+          goal.steps
+            .slice(index)
+            .forEach(s => s.done = false);
+
         } else {
           step.done = checkbox.checked;
         }
@@ -328,33 +616,53 @@ function renderGoals() {
 
       item.appendChild(checkbox);
 
-      const textArea = createElement("div", "step-text");
-      if (step.done) textArea.classList.add("completed");
-      if (checkbox.disabled) textArea.classList.add("locked");
+      const textArea =
+        createElement("div", "step-text");
 
-      textArea.appendChild(createElement("span", "", step.title));
+      if (step.done) {
+        textArea.classList.add("completed");
+      }
+
+      if (checkbox.disabled) {
+        textArea.classList.add("locked");
+      }
+
+      textArea.appendChild(
+        createElement("span", "", step.title)
+      );
 
       if (step.deadline) {
-        textArea.appendChild(createElement(
-          "span", "step-deadline",
-          "Échéance : " + formatDate(step.deadline)
-        ));
+        textArea.appendChild(
+          createElement(
+            "span",
+            "step-deadline",
+            "Échéance : " +
+              formatDate(step.deadline)
+          )
+        );
       }
 
       item.appendChild(textArea);
 
-      const tools = createElement("div", "step-tools");
+      const tools =
+        createElement("div", "step-tools");
 
-      const editStep = createElement("button", "", "✏️");
+      const editStep =
+        createElement("button", "", "✏️");
+
       editStep.type = "button";
       editStep.title = "Modifier la sous-étape";
+
       editStep.addEventListener("click", () =>
         openStepEditor(goal.id, step.id)
       );
 
-      const deleteStep = createElement("button", "", "✕");
+      const deleteStep =
+        createElement("button", "", "✕");
+
       deleteStep.type = "button";
       deleteStep.title = "Supprimer la sous-étape";
+
       deleteStep.addEventListener("click", () =>
         deleteStepItem(goal.id, step.id)
       );
@@ -366,28 +674,51 @@ function renderGoals() {
 
     content.appendChild(list);
 
-    const addForm = createElement("form", "add-step-form");
-    const stepInput = document.createElement("input");
+    const addForm =
+      createElement("form", "add-step-form");
+
+    const stepInput =
+      document.createElement("input");
+
     stepInput.type = "text";
-    stepInput.placeholder = "Nouvelle sous-étape...";
+    stepInput.placeholder =
+      "Nouvelle sous-étape...";
+
     stepInput.maxLength = 150;
     stepInput.required = true;
-    stepInput.setAttribute("aria-label", "Nouvelle sous-étape");
 
-    const dateInput = document.createElement("input");
+    stepInput.setAttribute(
+      "aria-label",
+      "Nouvelle sous-étape"
+    );
+
+    const dateInput =
+      document.createElement("input");
+
     dateInput.type = "date";
-    dateInput.setAttribute("aria-label", "Échéance de la sous-étape");
 
-    const addButton = createElement("button", "", "+");
+    dateInput.setAttribute(
+      "aria-label",
+      "Échéance de la sous-étape"
+    );
+
+    const addButton =
+      createElement("button", "", "+");
+
     addButton.type = "submit";
     addButton.title = "Ajouter une sous-étape";
 
-    addForm.append(stepInput, dateInput, addButton);
+    addForm.append(
+      stepInput,
+      dateInput,
+      addButton
+    );
 
     addForm.addEventListener("submit", event => {
       event.preventDefault();
 
       const title = stepInput.value.trim();
+
       if (!title) return;
 
       goal.steps.push({
@@ -413,145 +744,295 @@ function render() {
   renderGoals();
 }
 
-// Ajouter un objectif
-document.getElementById("addGoalBtn").addEventListener("click", () => {
-  editingGoalId = null;
-  document.getElementById("goalForm").reset();
-  document.getElementById("goalDialogTitle").textContent =
-    "Nouvel objectif";
-  goalDialog.showModal();
-});
+// =====================================
+// AJOUTER UN OBJECTIF
+// =====================================
 
-// Modifier un objectif
+document.getElementById("addGoalBtn")
+  .addEventListener("click", () => {
+
+    editingGoalId = null;
+
+    document.getElementById("goalForm").reset();
+
+    resetPhotoPicker();
+
+    document.getElementById(
+      "goalDialogTitle"
+    ).textContent = "Nouvel objectif";
+
+    goalDialog.showModal();
+  });
+
+// =====================================
+// MODIFIER UN OBJECTIF
+// =====================================
+
 function openGoalEditor(id) {
   const goal = goals.find(g => g.id === id);
+
   if (!goal) return;
 
   editingGoalId = id;
 
-  document.getElementById("goalDialogTitle").textContent =
-    "Modifier mon objectif";
+  document.getElementById(
+    "goalDialogTitle"
+  ).textContent = "Modifier mon objectif";
 
-  document.getElementById("goalTitle").value = goal.title;
-  document.getElementById("goalCategory").value = goal.category;
-  document.getElementById("goalDeadline").value = goal.deadline || "";
-  document.getElementById("goalImage").value = goal.image || "";
-  document.getElementById("goalProgressive").checked =
-    Boolean(goal.progressive);
+  document.getElementById("goalTitle").value =
+    goal.title;
+
+  document.getElementById("goalCategory").value =
+    goal.category;
+
+  document.getElementById("goalDeadline").value =
+    goal.deadline || "";
+
+  resetPhotoPicker(goal);
+
+  document.getElementById(
+    "goalProgressive"
+  ).checked = Boolean(goal.progressive);
 
   goalDialog.showModal();
 }
 
-document.getElementById("goalForm").addEventListener("submit", event => {
-  event.preventDefault();
+// =====================================
+// ENREGISTRER L'OBJECTIF ET SA PHOTO
+// =====================================
 
-  const title = document.getElementById("goalTitle").value.trim();
-  const category = document.getElementById("goalCategory").value;
-  const deadline = document.getElementById("goalDeadline").value;
-  const image = document.getElementById("goalImage").value.trim();
-  const progressive =
-    document.getElementById("goalProgressive").checked;
+photoForm.addEventListener(
+  "submit",
+  async event => {
 
-  if (!title) return;
+    event.preventDefault();
 
-  if (image && !/^https?:\/\//i.test(image)) {
-    alert("L'image doit avoir une adresse commençant par https:// ou http://");
-    return;
+    if (photoBusy) return;
+
+    const title =
+      document.getElementById(
+        "goalTitle"
+      ).value.trim();
+
+    const category =
+      document.getElementById(
+        "goalCategory"
+      ).value;
+
+    const deadline =
+      document.getElementById(
+        "goalDeadline"
+      ).value;
+
+    const progressive =
+      document.getElementById(
+        "goalProgressive"
+      ).checked;
+
+    const file = photoInput.files[0];
+
+    const goal = editingGoalId
+      ? goals.find(g => g.id === editingGoalId)
+      : null;
+
+    if (!title || (editingGoalId && !goal)) {
+      return;
+    }
+
+    photoBusy = true;
+
+    const controls = [
+      ...photoForm.querySelectorAll(
+        "input, button, select, textarea"
+      )
+    ];
+
+    const states =
+      controls.map(control => control.disabled);
+
+    controls.forEach(
+      control => control.disabled = true
+    );
+
+    try {
+      let image = goal?.image || "";
+      let imagePath = goal?.imagePath || "";
+
+      if (file) {
+        photoHint.textContent =
+          "Enregistrement de la photo…";
+
+        const compressed =
+          await compressProjectPhoto(file);
+
+        imagePath =
+          await window.visionCloud
+            .uploadProjectImage(compressed);
+
+        image = "";
+      }
+
+      const fields = {
+        title,
+        category,
+        deadline,
+        progressive,
+        image,
+        imagePath
+      };
+
+      if (goal) {
+        Object.assign(goal, fields);
+
+      } else {
+        goals.unshift({
+          id: crypto.randomUUID(),
+          ...fields,
+          steps: []
+        });
+      }
+
+      saveGoals();
+
+      goalDialog.close();
+
+      render();
+
+    } catch (error) {
+      photoHint.textContent =
+        "Enregistrement non terminé. Réessaie.";
+
+      alert(
+        error.message ||
+        "Impossible d'enregistrer la photo."
+      );
+
+    } finally {
+      controls.forEach((control, index) => {
+        control.disabled = states[index];
+      });
+
+      photoBusy = false;
+    }
   }
+);
 
-  if (editingGoalId) {
-    const goal = goals.find(g => g.id === editingGoalId);
-    if (!goal) return;
+document.getElementById("cancelGoal")
+  .addEventListener("click", () => {
 
-    goal.title = title;
-    goal.category = category;
-    goal.deadline = deadline;
-    goal.image = image;
-    goal.progressive = progressive;
-  } else {
-    goals.unshift({
-      id: crypto.randomUUID(),
-      title,
-      category,
-      deadline,
-      image,
-      progressive,
-      steps: []
-    });
-  }
+    if (!photoBusy) {
+      goalDialog.close();
+    }
+  });
 
-  saveGoals();
-  goalDialog.close();
-  render();
-});
+// =====================================
+// SUPPRIMER UN OBJECTIF
+// =====================================
 
-document.getElementById("cancelGoal").addEventListener("click", () => {
-  goalDialog.close();
-});
-
-// Supprimer un objectif
 function deleteGoal(id) {
   const goal = goals.find(g => g.id === id);
+
   if (!goal) return;
 
-  if (!confirm(`Supprimer "${goal.title}" et toutes ses sous-étapes ?`)) {
+  if (!confirm(
+    `Supprimer "${goal.title}" et toutes ses sous-étapes ?`
+  )) {
     return;
   }
 
   goals = goals.filter(g => g.id !== id);
+
   saveGoals();
   render();
 }
 
-// Modifier une sous-étape
+// =====================================
+// MODIFIER UNE SOUS-ÉTAPE
+// =====================================
+
 function openStepEditor(goalId, stepId) {
   editingGoalId = goalId;
   editingStepId = stepId;
 
-  const goal = goals.find(g => g.id === goalId);
-  const step = goal?.steps.find(s => s.id === stepId);
+  const goal =
+    goals.find(g => g.id === goalId);
+
+  const step =
+    goal?.steps.find(s => s.id === stepId);
+
   if (!step) return;
 
-  document.getElementById("stepTitle").value = step.title;
-  document.getElementById("stepDeadline").value = step.deadline || "";
+  document.getElementById("stepTitle").value =
+    step.title;
+
+  document.getElementById("stepDeadline").value =
+    step.deadline || "";
 
   stepDialog.showModal();
 }
 
-document.getElementById("stepForm").addEventListener("submit", event => {
-  event.preventDefault();
+document.getElementById("stepForm")
+  .addEventListener("submit", event => {
 
-  const goal = goals.find(g => g.id === editingGoalId);
-  const step = goal?.steps.find(s => s.id === editingStepId);
-  if (!step) return;
+    event.preventDefault();
 
-  step.title = document.getElementById("stepTitle").value.trim();
-  step.deadline = document.getElementById("stepDeadline").value;
+    const goal =
+      goals.find(g => g.id === editingGoalId);
 
-  saveGoals();
-  stepDialog.close();
-  render();
-});
+    const step =
+      goal?.steps.find(s => s.id === editingStepId);
 
-document.getElementById("cancelStep").addEventListener("click", () => {
-  stepDialog.close();
-});
+    if (!step) return;
 
-// Supprimer une sous-étape
+    step.title =
+      document.getElementById(
+        "stepTitle"
+      ).value.trim();
+
+    step.deadline =
+      document.getElementById(
+        "stepDeadline"
+      ).value;
+
+    saveGoals();
+
+    stepDialog.close();
+
+    render();
+  });
+
+document.getElementById("cancelStep")
+  .addEventListener("click", () => {
+    stepDialog.close();
+  });
+
+// =====================================
+// SUPPRIMER UNE SOUS-ÉTAPE
+// =====================================
+
 function deleteStepItem(goalId, stepId) {
   const goal = goals.find(g => g.id === goalId);
+
   if (!goal) return;
 
-  if (!confirm("Supprimer cette sous-étape ?")) return;
+  if (!confirm("Supprimer cette sous-étape ?")) {
+    return;
+  }
 
-  goal.steps = goal.steps.filter(s => s.id !== stepId);
+  goal.steps =
+    goal.steps.filter(s => s.id !== stepId);
+
   saveGoals();
   render();
 }
 
-// Filtre des catégories
+// =====================================
+// FILTRE DES CATÉGORIES
+// =====================================
+
 document.getElementById("categoryFilter")
   .addEventListener("change", render);
 
-// Première affichage
+// PREMIER AFFICHAGE
+
 render();
