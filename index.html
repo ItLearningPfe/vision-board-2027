@@ -231,10 +231,64 @@
     Depuis mon téléphone ou mon ordinateur
   </p>
 
-  <img id="goalImagePreview"
-       class="project-image-preview"
-       alt="Aperçu de la photo"
-       hidden>
+  <!-- Éditeur de cadrage de la photo -->
+  <div id="photoEditor" class="photo-editor" hidden>
+
+    <p class="photo-editor-title">
+      ✦ Ajuster ma photo ✦
+    </p>
+
+    <div id="photoCropFrame" class="photo-crop-frame">
+
+      <img id="goalImagePreview"
+           class="project-image-preview"
+           alt="Aperçu de la photo"
+           draggable="false"
+           hidden>
+
+      <div class="photo-crop-grid"></div>
+
+    </div>
+
+    <p class="photo-hint">
+      Déplace la photo avec ton doigt ou ta souris.
+    </p>
+
+    <div class="photo-zoom-controls">
+
+      <button type="button"
+              id="photoZoomOut"
+              aria-label="Dézoomer">
+        −
+      </button>
+
+      <input id="photoZoom"
+             type="range"
+             min="1"
+             max="3"
+             step="0.01"
+             value="1"
+             aria-label="Zoom de la photo">
+
+      <button type="button"
+              id="photoZoomIn"
+              aria-label="Zoomer">
+        +
+      </button>
+
+    </div>
+
+    <span id="photoZoomValue" class="photo-zoom-value">
+      100 %
+    </span>
+
+    <button type="button"
+            id="photoResetCrop"
+            class="photo-reset-button">
+      ↺ Réinitialiser le cadrage
+    </button>
+
+  </div>
 
 </div>
 
