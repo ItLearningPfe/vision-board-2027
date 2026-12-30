@@ -604,7 +604,7 @@
 
     scriptsStarted = true;
 
-    await loadScript("app.js?v=secure-cloud2");
+    await loadScript("app.js?v=secure-cloud3");
 
     await loadScript("habits.js?v=secure-cloud1");
 
