@@ -79,6 +79,62 @@
     <p class="muted">
       Chaque petit pas me rapproche de mes rêves. ✨
     </p>
+    
+<!-- Tableau de bord des habitudes -->
+
+<div id="habitDashboard" class="habit-dashboard">
+
+  <p class="eyebrow">MES PETITES VICTOIRES</p>
+  <h2>Mon assiduité</h2>
+
+  <div class="dashboard-month">
+    <button id="dashboardPrevious" type="button"
+            aria-label="Mois précédent">❮</button>
+
+    <select id="dashboardMonth" aria-label="Choisir le mois">
+      <option value="0">Janvier 2027</option>
+      <option value="1">Février 2027</option>
+      <option value="2">Mars 2027</option>
+      <option value="3">Avril 2027</option>
+      <option value="4">Mai 2027</option>
+      <option value="5">Juin 2027</option>
+      <option value="6">Juillet 2027</option>
+      <option value="7">Août 2027</option>
+      <option value="8">Septembre 2027</option>
+      <option value="9">Octobre 2027</option>
+      <option value="10">Novembre 2027</option>
+      <option value="11">Décembre 2027</option>
+    </select>
+
+    <button id="dashboardNext" type="button"
+            aria-label="Mois suivant">❯</button>
+  </div>
+
+  <div class="dashboard-indicators">
+
+    <div class="dashboard-indicator">
+      <span>Assiduité moyenne</span>
+      <strong id="dashboardAverage">—</strong>
+    </div>
+
+    <div class="dashboard-indicator">
+      <span>Petits pas accomplis</span>
+      <strong id="dashboardCompleted">0</strong>
+    </div>
+
+  </div>
+
+  <h3>Mon rythme par habitude</h3>
+
+  <div id="dashboardChart"></div>
+
+  <p class="dashboard-message">
+    À chaque habitude son rythme,
+    à chaque petit pas sa valeur. ♡
+  </p>
+
+</div>
+
   </section>
 
   <section id="objectifs">
