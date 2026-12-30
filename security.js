@@ -415,79 +415,36 @@
   }
 
   function archive(vault) {
+  // Création automatique des archives désactivée.
+}
 
-    verifyEnvelope(vault);
+ 
+function updateRecoveryButtons() {
 
-    const name = RECOVERY + crypto.randomUUID();
+  // Supprimer définitivement les archives automatiques.
 
-    const raw = JSON.stringify(vault);
+  for (const name of Object.keys(localStorage)) {
 
-    localStorage.setItem(name, raw);
-
-    if (localStorage.getItem(name) !== raw) {
-      throw new Error(
-        "Copie de récupération non enregistrée."
-      );
-    }
-
-    return name;
-  }
-
-  function updateRecoveryButtons() {
-
-    for (const container of [
-      toolbar,
-      $("loginBackups")
-    ]) {
-
-      container.querySelectorAll("[data-recovery]")
-        .forEach(b => b.remove());
-
-      const names = Object.keys(localStorage).filter(
-        n =>
-          n === OLD_VAULT ||
-          n.startsWith(RECOVERY) ||
-          (
-            user &&
-            n.startsWith(DRAFT + user.id + ":")
-          )
-      );
-
-      names.forEach((name, i) => {
-
-        const button = document.createElement("button");
-
-        button.type = "button";
-        button.className = "secondary-button";
-        button.dataset.recovery = "1";
-
-        button.textContent =
-          name === OLD_VAULT
-            ? "📥 Ancien coffre"
-            : "📥 Récupération " + (i + 1);
-
-        button.onclick = () => {
-
-          const raw = localStorage.getItem(name);
-
-          if (raw) {
-            download(
-              raw,
-              "VisionBoard2027-recuperation-" + (i + 1)
-            );
-          } else {
-            alert("Cette copie n'est plus disponible.");
-          }
-
-        };
-
-        container.appendChild(button);
-
-      });
-
+    if (name.startsWith(RECOVERY)) {
+      localStorage.removeItem(name);
     }
 
   }
+
+  // Retirer les anciens boutons de récupération.
+
+  for (const container of [
+    toolbar,
+    $("loginBackups")
+  ]) {
+
+    container
+      .querySelectorAll("[data-recovery]")
+      .forEach(button => button.remove());
+
+  }
+}
+
 
   function download(raw, filename = "VisionBoard2027") {
 
@@ -1066,9 +1023,10 @@ if (user) {
       <h2>Restaurer une sauvegarde</h2>
 
       <p class="muted">
-        L'import remplace le coffre en ligne sur tous les appareils.
-        Une copie de l'ancien coffre en ligne sera conservée
-        sur cet appareil.
+        L'import remplace définitivement le coffre en ligne
+        sur tous les appareils.
+        Aucune copie automatique de l'ancien coffre
+        ne sera conservée.
       </p>
 
       <label for="backupFile">
