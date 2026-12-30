@@ -15,6 +15,7 @@
   }
 
   const base = baseURL.origin;
+  const IMAGE_BUCKET = "project-images";
 
   let session = null;
   let refreshPromise = null;
@@ -211,6 +212,117 @@
     return result[0];
   }
 
+  // =====================================
+  // GESTION DES PHOTOS DES PROJETS
+  // =====================================
+
+  function encodePath(path) {
+    return path.split("/")
+      .map(encodeURIComponent)
+      .join("/");
+  }
+
+  function validateImagePath(path) {
+    if (!session || typeof path !== "string") {
+      throw new Error("Chemin de photo invalide.");
+    }
+
+    const parts = path.split("/");
+
+    if (
+      parts.length !== 2 ||
+      parts[0] !== session.user.id ||
+      !/^[a-zA-Z0-9_-]+\.(jpg|png|webp)$/.test(parts[1])
+    ) {
+      throw new Error("Accès à cette photo non autorisé.");
+    }
+  }
+
+  // Ajouter une photo dans Supabase Storage
+  async function uploadProjectImage(file) {
+    const token = await getAccessToken();
+
+    const extensions = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp"
+    };
+
+    if (!(file instanceof Blob) || !extensions[file.type]) {
+      throw new Error("Format de photo non accepté.");
+    }
+
+    if (file.size === 0 || file.size > 5 * 1024 * 1024) {
+      throw new Error("La photo doit faire moins de 5 Mo.");
+    }
+
+    const extension = extensions[file.type];
+
+    const path =
+      session.user.id + "/" +
+      crypto.randomUUID() + "." + extension;
+
+    await request(
+      "/storage/v1/object/" +
+      IMAGE_BUCKET + "/" + encodePath(path),
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": file.type,
+          "x-upsert": "false"
+        },
+        body: file
+      },
+      token
+    );
+
+    return path;
+  }
+
+  // Récupérer une photo privée
+  async function getProjectImage(path) {
+    const token = await getAccessToken();
+
+    validateImagePath(path);
+
+    const response = await fetch(
+      base + "/storage/v1/object/authenticated/" +
+      IMAGE_BUCKET + "/" + encodePath(path),
+      {
+        method: "GET",
+        headers: {
+          apikey: config.key,
+          Authorization: "Bearer " + token
+        },
+        cache: "no-store"
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("Impossible de charger la photo.");
+    }
+
+    return await response.blob();
+  }
+
+  // Supprimer une ancienne photo
+  async function deleteProjectImage(path) {
+    const token = await getAccessToken();
+
+    validateImagePath(path);
+
+    await request(
+      "/storage/v1/object/" + IMAGE_BUCKET,
+      {
+        method: "DELETE",
+        body: JSON.stringify({
+          prefixes: [path]
+        })
+      },
+      token
+    );
+  }
+
   async function signOut() {
     try {
       if (session) {
@@ -231,6 +343,9 @@
     signIn,
     readVault,
     writeVault,
-    signOut
+    signOut,
+    uploadProjectImage,
+    getProjectImage,
+    deleteProjectImage
   });
 })();
