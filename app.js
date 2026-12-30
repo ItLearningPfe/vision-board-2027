@@ -668,7 +668,14 @@ function renderGoals() {
       image.style.display = "none";
     };
 
-    card.appendChild(image);
+    const imageFrame =
+  createElement("div", "carte-image-frame");
+
+applyPhotoCrop(image, goal.imageCrop);
+
+imageFrame.appendChild(image);
+
+card.appendChild(imageFrame);
 
     // Charger la photo privée depuis Supabase
     if (goal.imagePath) {
