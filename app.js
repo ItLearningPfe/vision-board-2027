@@ -789,7 +789,7 @@ content.appendChild(stepsContainer);
       render();
     });
 
-    content.appendChild(addForm);
+    stepsContainer.appendChild(addForm);
     card.appendChild(content);
     goalList.appendChild(card);
   });
