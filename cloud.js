@@ -17,8 +17,67 @@
   const base = baseURL.origin;
   const IMAGE_BUCKET = "project-images";
 
-  let session = null;
-  let refreshPromise = null;
+  
+let session = null;
+let refreshPromise = null;
+let rememberSession = false;
+
+const SESSION_KEY =
+  "visionBoard2027Session:" + base;
+
+function saveSession() {
+  if (rememberSession && session) {
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify(session)
+    );
+  }
+}
+
+function forgetSession() {
+  localStorage.removeItem(SESSION_KEY);
+  rememberSession = false;
+}
+
+function rememberCurrentSession() {
+  rememberSession = true;
+  saveSession();
+}
+
+async function restoreSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+
+    if (!raw) return null;
+
+    const stored = JSON.parse(raw);
+
+    if (
+      !stored.user?.id ||
+      !stored.refreshToken ||
+      !stored.accessToken ||
+      !Number.isFinite(stored.expiresAt)
+    ) {
+      throw new Error("Session invalide.");
+    }
+
+    session = stored;
+    rememberSession = true;
+
+    // Vérifier et renouveler la connexion.
+    session.expiresAt = 0;
+
+    await getAccessToken();
+
+    return session.user;
+
+  } catch (error) {
+    session = null;
+    forgetSession();
+    return null;
+  }
+}
+
 
   async function request(path, options = {}, token = null) {
     const headers = {
@@ -84,7 +143,8 @@
   }
 
   async function signIn(email, password) {
-    session = null;
+  forgetSession();
+  session = null;
 
     const result = await request(
       "/auth/v1/token?grant_type=password",
