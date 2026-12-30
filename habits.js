@@ -51,7 +51,7 @@
 
   function save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify(habits));
+      window.visionStorage.setItem(KEY, JSON.stringify(habits));
     } catch {
       alert("Impossible de sauvegarder les habitudes.");
     }
@@ -444,11 +444,275 @@
     });
   }
 
-  function render() {
-    renderCalendar();
-    renderList();
-    renderStats();
+  
+  // =====================================
+  // TABLEAU DE BORD MENSUEL
+  // =====================================
+
+  let dashboardMonth = selected.getMonth();
+
+  function dashboardToday() {
+    const now = new Date();
+
+    return date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate()
+    );
   }
+
+  function dashboardResult(h, m) {
+    const start = date(YEAR, m, 1);
+    const end = monthEnd(start);
+    const now = dashboardToday();
+
+    const last = end < now ? end : now;
+
+    let first = start;
+
+    if (h.createdAt) {
+      const created = new Date(h.createdAt);
+
+      if (!Number.isNaN(created.getTime())) {
+        const createdDay = date(
+          created.getFullYear(),
+          created.getMonth(),
+          created.getDate()
+        );
+
+        if (createdDay > first) {
+          first = createdDay;
+        }
+      }
+    }
+
+    if (first > last) {
+      return {
+        completed: 0,
+        percent: null
+      };
+    }
+
+    const completed = count(h, first, last);
+
+    let required = 0;
+    let credited = completed;
+
+    const target = Math.max(
+      1, Number(h.target) || 1
+    );
+
+    if (
+      h.frequency === "daily" ||
+      h.frequency === "days"
+    ) {
+      required = expected(h, first, last);
+
+    } else if (h.frequency === "weekly") {
+
+      credited = 0;
+
+      for (
+        let week = monday(first);
+        week <= last;
+        week = shift(week, 7)
+      ) {
+        const weekEnd = shift(week, 6);
+
+        const from = week > first
+          ? week : first;
+
+        const to = weekEnd < last
+          ? weekEnd : last;
+
+        const days = expected(h, from, to);
+
+        const quota = target * days / 7;
+
+        const done = count(h, from, to);
+
+        required += quota;
+
+        credited += Math.min(done, quota);
+      }
+
+    } else if (h.frequency === "monthly") {
+
+      const totalDays = end.getDate();
+
+      const elapsedDays = expected(
+        h, first, last
+      );
+
+      required = target *
+        elapsedDays / totalDays;
+    }
+
+    return {
+      completed,
+
+      percent: required > 0
+        ? Math.min(
+            100,
+            credited / required * 100
+          )
+        : null
+    };
+  }
+
+  function renderDashboard() {
+    const chart = $("dashboardChart");
+
+    if (!chart) return;
+
+    $("dashboardMonth").value =
+      String(dashboardMonth);
+
+    $("dashboardPrevious").disabled =
+      dashboardMonth === 0;
+
+    $("dashboardNext").disabled =
+      dashboardMonth === 11;
+
+    chart.replaceChildren();
+
+    let totalCompleted = 0;
+    let totalPercent = 0;
+    let eligibleHabits = 0;
+
+    habits.forEach((h, index) => {
+
+      const result = dashboardResult(
+        h, dashboardMonth
+      );
+
+      totalCompleted += result.completed;
+
+      if (result.percent !== null) {
+        totalPercent += result.percent;
+        eligibleHabits++;
+      }
+
+      const row = element(
+        "div", "", "dashboard-habit"
+      );
+
+      const heading = element(
+        "div", "", "dashboard-habit-heading"
+      );
+
+      heading.append(
+        element(
+          "strong",
+          h.emoji + " " + h.title
+        ),
+
+        element(
+          "strong",
+          result.percent === null
+            ? "—"
+            : Math.round(result.percent) + " %",
+          "dashboard-percent"
+        )
+      );
+
+      const frequency = element(
+        "small",
+        frequencyLabel(h),
+        "dashboard-frequency"
+      );
+
+      const track = element(
+        "div", "", "dashboard-track"
+      );
+
+      const bar = element(
+        "div", "",
+        "dashboard-fill " +
+        (index % 2 === 0
+          ? "dashboard-pink"
+          : "dashboard-gold")
+      );
+
+      bar.style.width =
+        (result.percent ?? 0) + "%";
+
+      track.appendChild(bar);
+
+      const details = element(
+        "small",
+        result.percent === null
+          ? "Pas encore de période à évaluer"
+          : result.completed +
+            " réalisation(s)",
+        "dashboard-details"
+      );
+
+      row.append(
+        heading,
+        frequency,
+        track,
+        details
+      );
+
+      chart.appendChild(row);
+    });
+
+    $("dashboardAverage").textContent =
+      eligibleHabits
+        ? Math.round(
+            totalPercent / eligibleHabits
+          ) + " %"
+        : "—";
+
+    $("dashboardCompleted").textContent =
+      totalCompleted;
+
+    if (!habits.length) {
+      chart.appendChild(
+        element(
+          "p",
+          "Ajoute ta première habitude.",
+          "muted"
+        )
+      );
+    }
+  }
+
+  if ($("dashboardMonth")) {
+
+    $("dashboardMonth").onchange = () => {
+      dashboardMonth = Number(
+        $("dashboardMonth").value
+      );
+
+      renderDashboard();
+    };
+
+    $("dashboardPrevious").onclick = () => {
+      dashboardMonth = Math.max(
+        0, dashboardMonth - 1
+      );
+
+      renderDashboard();
+    };
+
+    $("dashboardNext").onclick = () => {
+      dashboardMonth = Math.min(
+        11, dashboardMonth + 1
+      );
+
+      renderDashboard();
+    };
+  }
+
+
+  function render() {
+  renderCalendar();
+  renderList();
+  renderStats();
+  renderDashboard();
+}
 
   dayNames.forEach((name, i) => {
     const label = document.createElement("label");
@@ -527,10 +791,11 @@
       if (h) Object.assign(h, values);
     } else {
       habits.push({
-        id: crypto.randomUUID(),
-        ...values,
-        logs: {}
-      });
+  id: crypto.randomUUID(),
+  ...values,
+  createdAt: new Date().toISOString(),
+  logs: {}
+});
     }
 
     save();
