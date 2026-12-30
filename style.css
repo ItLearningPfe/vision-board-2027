@@ -497,3 +497,78 @@ dialog::backdrop {
   border: 1px solid #e8c5d1;
 }
 
+
+/* =====================================
+   SOUS-ÉTAPES REPLIABLES
+   ===================================== */
+
+.toggle-steps-button {
+  display: block;
+  width: 100%;
+  margin-top: 15px;
+  padding: 12px 10px;
+  background: #f6e2e9;
+  color: #79485b;
+  border: 1px solid #e6c3d0;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.toggle-steps-button:hover {
+  background: #efd0db;
+}
+
+.toggle-steps-button[aria-expanded="true"] {
+  background: #efd0db;
+  border-color: #d9a6b7;
+}
+
+.collapsible-steps {
+  margin-top: 12px;
+}
+
+.collapsible-steps[hidden] {
+  display: none !important;
+}
+
+/* =====================================
+   SOUS-ÉTAPES REPLIABLES
+   ===================================== */
+
+.toggle-steps-button {
+  display: block;
+  width: 100%;
+  margin-top: 15px;
+  padding: 12px 10px;
+  background: #f6e2e9;
+  color: #79485b;
+  border: 1px solid #e6c3d0;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.toggle-steps-button:hover {
+  background: #efd0db;
+}
+
+.toggle-steps-button[aria-expanded="true"] {
+  background: #efd0db;
+  border-color: #d9a6b7;
+}
+
+.collapsible-steps {
+  margin-top: 12px;
+}
+
+.collapsible-steps[hidden] {
+  display: none !important;
+}
+
