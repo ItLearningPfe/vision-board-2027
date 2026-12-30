@@ -271,6 +271,200 @@ let photoRenderVersion = 0;
 
 const cardPhotoURLs = new Set();
 
+// =====================================
+// CADRAGE INTERACTIF DES PHOTOS
+// =====================================
+
+const photoEditor =
+  document.getElementById("photoEditor");
+
+const photoCropFrame =
+  document.getElementById("photoCropFrame");
+
+const photoZoom =
+  document.getElementById("photoZoom");
+
+const photoZoomValue =
+  document.getElementById("photoZoomValue");
+
+let photoCrop = {
+  x: 50,
+  y: 50,
+  zoom: 1
+};
+
+let photoDrag = null;
+
+function clampCrop(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function normalizeCrop(crop) {
+  return {
+    x: clampCrop(Number(crop?.x ?? 50) || 0, 0, 100),
+    y: clampCrop(Number(crop?.y ?? 50) || 0, 0, 100),
+    zoom: clampCrop(Number(crop?.zoom) || 1, 1, 3)
+  };
+}
+
+function applyPhotoCrop(image, crop) {
+  const position = normalizeCrop(crop);
+
+  image.style.objectFit = "cover";
+
+  image.style.objectPosition =
+    `${position.x}% ${position.y}%`;
+
+  image.style.transformOrigin =
+    `${position.x}% ${position.y}%`;
+
+  image.style.transform =
+    `scale(${position.zoom})`;
+}
+
+function updatePhotoCrop() {
+  photoCrop = normalizeCrop(photoCrop);
+
+  applyPhotoCrop(photoPreview, photoCrop);
+
+  photoZoom.value = photoCrop.zoom;
+
+  photoZoomValue.textContent =
+    Math.round(photoCrop.zoom * 100) + " %";
+}
+
+function resetPhotoCrop(crop = null) {
+  photoCrop = normalizeCrop(crop);
+  photoDrag = null;
+  updatePhotoCrop();
+}
+
+// Curseur de zoom
+
+photoZoom.addEventListener("input", () => {
+  photoCrop.zoom = Number(photoZoom.value);
+  updatePhotoCrop();
+});
+
+// Bouton dézoomer
+
+document.getElementById("photoZoomOut")
+  .addEventListener("click", () => {
+    photoCrop.zoom -= 0.1;
+    updatePhotoCrop();
+  });
+
+// Bouton zoomer
+
+document.getElementById("photoZoomIn")
+  .addEventListener("click", () => {
+    photoCrop.zoom += 0.1;
+    updatePhotoCrop();
+  });
+
+// Réinitialisation du cadrage
+
+document.getElementById("photoResetCrop")
+  .addEventListener("click", () => {
+    resetPhotoCrop();
+  });
+
+// Déplacement de la photo
+
+photoCropFrame.addEventListener(
+  "pointerdown",
+  event => {
+
+    if (
+      photoBusy ||
+      photoPreview.hidden ||
+      !photoPreview.naturalWidth ||
+      photoDrag ||
+      event.button !== 0
+    ) return;
+
+    event.preventDefault();
+
+    photoDrag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      cropX: photoCrop.x,
+      cropY: photoCrop.y
+    };
+
+    photoCropFrame.setPointerCapture(
+      event.pointerId
+    );
+  }
+);
+
+photoCropFrame.addEventListener(
+  "pointermove",
+  event => {
+
+    if (
+      !photoDrag ||
+      photoDrag.pointerId !== event.pointerId
+    ) return;
+
+    const width = photoPreview.clientWidth;
+    const height = photoPreview.clientHeight;
+
+    const ratio = Math.max(
+      width / photoPreview.naturalWidth,
+      height / photoPreview.naturalHeight
+    );
+
+    const imageWidth =
+      photoPreview.naturalWidth *
+      ratio * photoCrop.zoom;
+
+    const imageHeight =
+      photoPreview.naturalHeight *
+      ratio * photoCrop.zoom;
+
+    const overflowX = imageWidth - width;
+    const overflowY = imageHeight - height;
+
+    const dx = event.clientX - photoDrag.startX;
+    const dy = event.clientY - photoDrag.startY;
+
+    if (overflowX > 0) {
+      photoCrop.x =
+        photoDrag.cropX - dx / overflowX * 100;
+    }
+
+    if (overflowY > 0) {
+      photoCrop.y =
+        photoDrag.cropY - dy / overflowY * 100;
+    }
+
+    updatePhotoCrop();
+  }
+);
+
+function stopPhotoDrag(event) {
+  if (
+    photoDrag &&
+    photoDrag.pointerId === event.pointerId
+  ) {
+    photoDrag = null;
+  }
+}
+
+photoCropFrame.addEventListener(
+  "pointerup", stopPhotoDrag
+);
+
+photoCropFrame.addEventListener(
+  "pointercancel", stopPhotoDrag
+);
+
+photoCropFrame.addEventListener(
+  "lostpointercapture", stopPhotoDrag
+);
+
 function clearPreview() {
   previewVersion++;
 
@@ -280,13 +474,17 @@ function clearPreview() {
 
   previewURL = null;
 
-  photoPreview.removeAttribute("src");
+   photoPreview.removeAttribute("src");
   photoPreview.hidden = true;
+  photoEditor.hidden = true;
+  resetPhotoCrop();
 }
 
 function resetPhotoPicker(goal = null) {
   photoInput.value = "";
   clearPreview();
+
+  resetPhotoCrop(goal?.imageCrop);
 
   photoHint.textContent =
     "Depuis mon téléphone ou mon ordinateur";
@@ -302,6 +500,10 @@ function resetPhotoPicker(goal = null) {
         previewURL = URL.createObjectURL(blob);
         photoPreview.src = previewURL;
         photoPreview.hidden = false;
+photoEditor.hidden = false;
+updatePhotoCrop();
+photoEditor.hidden = false;
+updatePhotoCrop();
       })
       .catch(() => {
         if (version === previewVersion) {
@@ -317,6 +519,8 @@ function resetPhotoPicker(goal = null) {
       images.Maison;
 
     photoPreview.hidden = false;
+photoEditor.hidden = false;
+updatePhotoCrop();
   }
 }
 
@@ -930,13 +1134,14 @@ photoForm.addEventListener(
         image = "";
       }
 
-      const fields = {
+         const fields = {
         title,
         category,
         deadline,
         progressive,
         image,
-        imagePath
+        imagePath,
+        imageCrop: normalizeCrop(photoCrop)
       };
 
       if (goal) {
