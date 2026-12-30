@@ -143,7 +143,7 @@ session = {
 };
 
 saveSession();
-
+}
 
   async function signIn(email, password) {
   forgetSession();
