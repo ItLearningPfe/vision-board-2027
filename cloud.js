@@ -134,13 +134,16 @@ async function restoreSession() {
       throw new Error("Session Supabase invalide.");
     }
 
-    session = {
-      user,
-      accessToken: result.access_token,
-      refreshToken: result.refresh_token,
-      expiresAt: Date.now() + result.expires_in * 1000
-    };
-  }
+   
+session = {
+  user,
+  accessToken: result.access_token,
+  refreshToken: result.refresh_token,
+  expiresAt: Date.now() + result.expires_in * 1000
+};
+
+saveSession();
+
 
   async function signIn(email, password) {
   forgetSession();
@@ -383,29 +386,39 @@ async function restoreSession() {
     );
   }
 
-  async function signOut() {
-    try {
-      if (session) {
-        const token = await getAccessToken();
 
-        await request(
-          "/auth/v1/logout?scope=local",
-          { method: "POST" },
-          token
-        );
-      }
-    } finally {
-      session = null;
+async function signOut() {
+  forgetSession();
+
+  try {
+    if (session) {
+      const token = await getAccessToken();
+
+      await request(
+        "/auth/v1/logout?scope=local",
+        { method: "POST" },
+        token
+      );
     }
+  } finally {
+    session = null;
+    forgetSession();
   }
+}
 
-  window.visionCloud = Object.freeze({
-    signIn,
-    readVault,
-    writeVault,
-    signOut,
-    uploadProjectImage,
-    getProjectImage,
-    deleteProjectImage
-  });
+
+  
+window.visionCloud = Object.freeze({
+  signIn,
+  readVault,
+  writeVault,
+  signOut,
+  restoreSession,
+  rememberCurrentSession,
+  forgetSession,
+  uploadProjectImage,
+  getProjectImage,
+  deleteProjectImage
+});
 })();
+
