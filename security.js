@@ -425,9 +425,18 @@ function updateRecoveryButtons() {
 
   for (const name of Object.keys(localStorage)) {
 
-    if (name.startsWith(RECOVERY)) {
-      localStorage.removeItem(name);
-    }
+    if (
+  name.startsWith(RECOVERY) ||
+  (
+    user &&
+    row &&
+    saved === revision &&
+    name.startsWith(DRAFT + user.id + ":") &&
+    name !== draftKey
+  )
+) {
+  localStorage.removeItem(name);
+}
 
   }
 
@@ -635,7 +644,7 @@ function updateRecoveryButtons() {
 
     scriptsStarted = true;
 
-    await loadScript("app.js?v=secure-cloud3");
+    await loadScript("app.js?v=secure-cloud4");
 
     await loadScript("habits.js?v=secure-cloud2");
 
