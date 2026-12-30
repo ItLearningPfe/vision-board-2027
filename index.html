@@ -24,6 +24,24 @@
   <script src="supabase-config.js" defer></script>
   <script src="cloud.js?v=2" defer></script>
   <script src="security.js?v=5" defer></script>
+  
+<style>
+  #visionMain > section[hidden] {
+    display: none !important;
+  }
+
+  .navigation a.active {
+    background: #b77b91;
+    color: #ffffff;
+    border-radius: 12px;
+  }
+
+  .navigation a {
+    transition: background 0.2s ease,
+                color 0.2s ease;
+  }
+</style>
+
 </head>
 
 
@@ -43,9 +61,9 @@
   <a href="#tirelire">Tirelire</a>
 </nav>
 
-<main id="accueil">
+<main id="visionMain">
 
-  <section class="panel">
+  <section id="accueil" class="panel">
     <p class="eyebrow">MON ANNÉE 2027</p>
     <h2>Ma progression annuelle</h2>
 
@@ -217,11 +235,69 @@
 </dialog>
 
 </div>
+    
+<script>
+  (() => {
+    const tabs = [
+      "accueil",
+      "objectifs",
+      "habitudes",
+      "tirelire"
+    ];
+
+    const links = document.querySelectorAll(
+      ".navigation a"
+    );
+
+    function showTab(tabId) {
+      if (!tabs.includes(tabId)) {
+        tabId = "accueil";
+      }
+
+      tabs.forEach(id => {
+        const section = document.getElementById(id);
+
+        if (section) {
+          section.hidden = id !== tabId;
+        }
+      });
+
+      links.forEach(link => {
+        const active =
+          link.getAttribute("href") === "#" + tabId;
+
+        link.classList.toggle("active", active);
+
+        if (active) {
+          link.setAttribute("aria-current", "page");
+        } else {
+          link.removeAttribute("aria-current");
+        }
+      });
+    }
+
+    links.forEach(link => {
+      link.addEventListener("click", event => {
+        const tabId = link
+          .getAttribute("href")
+          .substring(1);
+
+        if (!tabs.includes(tabId)) return;
+
+        event.preventDefault();
+
+        showTab(tabId);
+
+        window.scrollTo(0, 0);
+      });
+    });
+
+    showTab("accueil");
+  })();
+</script>
+
 </body>
   
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
-<link rel="icon" type="image/png" href="icon-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
+
 
 </html>
