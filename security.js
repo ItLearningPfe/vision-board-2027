@@ -644,7 +644,7 @@ function updateRecoveryButtons() {
 
     scriptsStarted = true;
 
-    await loadScript("app.js?v=secure-cloud4");
+    await loadScript("app.js?v=secure-cloud5");
 
     await loadScript("habits.js?v=secure-cloud2");
 
