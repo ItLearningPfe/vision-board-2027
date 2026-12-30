@@ -671,7 +671,7 @@
 
     await loadScript("app.js?v=secure-cloud3");
 
-    await loadScript("habits.js?v=secure-cloud1");
+    await loadScript("habits.js?v=secure-cloud2");
 
     await loadScript("savings.js?v=secure-cloud1");
 
